@@ -333,6 +333,9 @@ body:not(.onTitle) #langBtn{display:none}
 #updBar[hidden]{display:none}#updBar button{border:0;border-radius:999px;padding:8px 16px;background:#b3261e;color:#fff;font:700 14px/1 "Zen Kaku Gothic New",sans-serif;cursor:pointer;white-space:nowrap}
 #updBar .x{background:transparent;color:#6f675a;padding:8px 6px;font-size:16px}
 
+#a2hsBar{position:fixed;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:calc(env(safe-area-inset-bottom,0px) + 10px);margin:0 auto;max-width:520px;z-index:78;background:#f3eadb;color:#1a1612;border:1.5px solid var(--kin);border-radius:14px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.5);font-size:13.5px;line-height:1.55}
+#a2hsBar[hidden]{display:none}#a2hsBar p{margin:0 0 8px;white-space:pre-line}#a2hsBar .a2b{display:flex;gap:8px}#a2hsBar .a2b button{flex:1;padding:9px 10px;font-size:14px}
+.hpot{margin:6px 0 0;font-size:12px;color:var(--mut,#b8b0a0);line-height:1.5}.redo{margin-top:6px;font-size:12.5px;padding:7px 10px}.redo.armed{border-color:#c0392b;color:#ffb4a8}
 .bgmsel{display:grid;gap:6px}.bgmsel label{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13.5px}.bgmsel .bgmpv{flex:none;width:34px;height:34px;border-radius:50%;border:1.5px solid var(--kin,#e2b04a);background:transparent;color:var(--kin,#e2b04a);font-size:13px;cursor:pointer;padding:0}.bgmsel .bgmpv.on{background:var(--kin,#e2b04a);color:#1a1612}
 .bgmsel label>span{flex:none;width:6.2em}.bgmsel select{flex:1 1 0;width:0;max-width:100%;min-width:0;padding:6px 8px;border-radius:8px;border:1px solid var(--line,#c9bfa8);background:#fffdf8;color:#1d1a16;font:inherit;font-size:13px}
 #sndBtn.off,#sndBtn2.off{color:#7d7360;border-color:#5b5246;text-decoration:line-through}
@@ -496,6 +499,7 @@ body.mashlock label.auto,body.mashlock .fixrow{pointer-events:none;opacity:.5}
 </style>
 
 <div id="toast" role="status" aria-live="polite"></div>
+<div id="a2hsBar" role="dialog" aria-label="ホーム画面に追加" hidden><p id="a2hsTxt"></p><div class="a2b"><button type="button" class="primary" id="a2hsGo"></button><button type="button" class="ghost" id="a2hsNo">あとで</button></div></div>
 <div id="loadPill" role="status" hidden><i></i><span id="loadTxt">読み込み中…</span></div>
 <div id="updBar" role="status" hidden><span id="updTxt" style="flex:1;min-width:0"></span><button type="button" id="updGo"></button><button type="button" class="x" id="updX" aria-label="close">×</button></div>
 <button type="button" id="sndBtn" aria-label="音のオンオフ"><span class="si"></span><span class="st"></span></button>
@@ -516,6 +520,8 @@ body.mashlock label.auto,body.mashlock .fixrow{pointer-events:none;opacity:.5}
     <p class="label" id="rosterLabel" hidden>部屋の力士</p>
     <div class="roster" id="roster"></div>
     <button class="primary" id="newBtn">新弟子として入門する</button>
+    <button class="ghost" id="quickBtn" hidden>おまかせで入門して、すぐ遊ぶ<small style="display:block;font-size:11.5px;opacity:.8;font-weight:500">しこ名・顔・出身地はあとから気にしなくてOK</small></button>
+    <p class="muted" id="tLogin" style="font-size:12px;text-align:center;margin:2px 0 0"></p>
     <div class="row" style="justify-content:space-between"><span class="purse">ご祝儀<b id="tMoney">0</b></span><button class="ghost" id="tGacha" style="width:auto">ご祝儀ガチャ</button></div>
     <div class="panel"><details class="more"><summary><span class="label">殿堂（引退した力士たち）</span><span class="muted" style="font-size:12px" id="tPrestige"></span></summary><div class="hall" id="tHall" style="margin-top:10px"></div></details></div>
     <div class="panel"><details class="more"><summary><span class="label">実績（部屋の歴代）</span><span class="muted" style="font-size:12px" id="tAchN"></span></summary><div class="achs" id="tAch" style="margin-top:10px"></div></details></div>
@@ -589,6 +595,8 @@ body.mashlock label.auto,body.mashlock .fixrow{pointer-events:none;opacity:.5}
     <div class="panel hst">
       <div class="row" style="justify-content:space-between"><p class="label">体と技 <button type="button" id="tutBtn" class="tutq" aria-label="遊び方を見る">？ 遊び方</button><button type="button" id="sndBtn2" class="tutq" aria-label="音・言語の設定">🔊</button></p><span class="muted" style="font-size:10.5px" id="hPower"></span></div>
       <div class="stats" id="hStats"></div>
+      <p class="hpot" id="hPot" hidden></p>
+      <button type="button" class="ghost redo" id="redoBtn" hidden></button>
     </div>
     <div class="acts" id="hActs"></div>
     <div class="hlogw"><canvas id="hSpk" class="spk" aria-label="話している人のプロフィール"></canvas><p class="hlog" id="hLog1"></p></div>
@@ -958,7 +966,7 @@ function pickKm(style,stats){const L=KM.filter(k=>k[1]===style&&(!k[4]||(stats[k
 /* division sizes follow the real banzuke: jonokuchi ~30, jonidan ~100, sandanme 90, makushita 60, juryo 14, maegashira 17 */
 /* one slot = one place on the banzuke: every rank number (枚) has an East place and a West place,
    so a division of 60枚 (幕下) has 120 slots. Sizes follow the real banzuke. */
-const DIVS=[{n:'序ノ口',c:50,b:7,lv:[10,13]},{n:'序二段',c:200,b:7,lv:[13,22]},{n:'三段目',c:180,b:7,lv:[22,31]},
+const DIVS=[{n:'序ノ口',c:50,b:7,lv:[14,17]},{n:'序二段',c:200,b:7,lv:[17,24]},{n:'三段目',c:180,b:7,lv:[22,31]},
   {n:'幕下',c:120,b:7,lv:[31,40]},{n:'十両',c:28,b:15,lv:[40,47]},{n:'前頭',c:34,b:15,lv:[47,57]}];
 const DSTART=[];{let a=0;for(const d of DIVS){DSTART.push(a);a+=d.c;}}
 const SAN=['小結','関脇','大関','横綱'];const JURYO=DSTART[4],MAKU=DSTART[5],KOMU=MAKU+DIVS[5].c,SEKI=KOMU+1,OZEKI=KOMU+2,YOKO=KOMU+3;
@@ -1703,7 +1711,7 @@ const SND=(()=>{
   return{preview:n=>{preview=n||null;sync();},previewing:()=>preview,ready:()=>unlocked,state:()=>ctx?ctx.state+':'+(track||'-')+(songOn?'(song '+(songOn.a.paused?'paused':'playing')+')':''):'none',sync,play:(n,...a)=>{if(ctx&&unlocked&&fx[n])try{fx[n](...a);}catch(e){}},cfg,save,unlock};
 })();
 let navBack=false;
-function show(id){if(!navBack&&id!==cur){try{history.pushState({scr:id},'');}catch(e){}}for(const s of SCR)$(s).hidden=s!==id;cur=id;closeSheet();window.scrollTo(0,0);document.body.classList.toggle('onTitle',id==='sTitle');SND.sync();}
+function show(id){if(creating&&cur==='sCreate'&&id!=='sCreate'){creating=false;LOG('create','back');}if(!navBack&&id!==cur){try{history.pushState({scr:id},'');}catch(e){}}for(const s of SCR)$(s).hidden=s!==id;cur=id;closeSheet();window.scrollTo(0,0);document.body.classList.toggle('onTitle',id==='sTitle');SND.sync();}
 function openSheet(k,title){const sh=$('sheet');sh.hidden=false;sh.querySelector('.sheet-in').classList.toggle('big',k==='who');$('sheetT').textContent=title||'';for(const el of sh.querySelectorAll('[data-p]'))el.hidden=el.dataset.p!==k;
   const rs=$('recSeg');rs.hidden=!['log','ach'].includes(k);for(const b of rs.children)b.classList.toggle('on',b.dataset.r===k);}
 function closeSheet(){const sh=$('sheet');if(sh)sh.hidden=true;if(SND.previewing()){SND.preview(null);bgmPrevK=null;bgmPrevUI();}}
@@ -1742,7 +1750,8 @@ function renderTitle(){
   for(const h of roster.hall.slice().reverse()){const row=document.createElement('div');row.className='h';const im=document.createElement('img');im.alt='';im.dataset.hall=roster.hall.indexOf(h);try{im.src=portrait(h.face,'normal',h.oicho,96).toDataURL();}catch(e){}
     const a=document.createElement('div');a.innerHTML='<div class="hn"></div><div class="muted"></div>';a.children[0].textContent=h.name;a.children[1].append(badgeLabel(h.best),h.w+Tj('勝')+h.l+Tj('敗・')+h.years+Tj('年')+(h.path?Tj('・')+h.path:''));
     const y=document.createElement('div');y.style.cssText='color:var(--kin);font-weight:700;text-align:right';y.textContent=h.makuYusho?Tj('幕内優勝')+h.makuYusho+Tj('回'):'';row.append(im,a,y);hb.append(row);}
-  $('newBtn').textContent=ids.length?Tj('新しい力士を入門させる'):Tj('新弟子として入門する');$('newBtn').className=ids.length?'ghost':'primary';
+  $('newBtn').textContent=ids.length?Tj('新しい力士を入門させる'):Tj('新弟子として入門する');$('newBtn').className=ids.length?'ghost':'primary';$('quickBtn').hidden=!!ids.length;
+  {const d=roster.loginDays||0,shops=roster.shops||0,nx=((d+1)%7===0?500:100)+50*shops;$('tLogin').textContent=d?Tj('ログイン')+d+Tj('日目。明日のログインボーナスは ご祝儀 +')+nx+((d+1)%7===0?Tj('（7日目の大入り！）'):''):'';}
   show('sTitle');hero=makeCanvas($('heroCv'),2/3);
 }
 /* title: a commemorative group photo of the cast in their kesho-mawashi */
@@ -1819,7 +1828,7 @@ function buildAiPick(){const box=$('aiPick');box.innerHTML='';
 function setFaceMode(m){faceMode=m;$('modeAi').classList.toggle('on',m==='ai');$('modeParts').classList.toggle('on',m==='parts');$('aiPick').hidden=m!=='ai';$('faceOpts').hidden=m!=='parts';
   if(m==='ai'&&!draftFace.img)draftFace=randAiFace();if(m==='parts'&&draftFace.img){delete draftFace.img;}buildAiPick();buildFaceOpts();facePop=1;}
 function fillHomes(){const h=$('homeIn');if(h.options.length)return;for(const p of PREFS){const o=document.createElement('option');o.value=p;o.textContent=p+Tj('出身');h.append(o);}}
-function openCreate(){fillHomes();$('homeIn').value=pick(PREFS);const a15=$('a15');if(a15)a15.checked=true;const to=$('tOshi');if(to)to.checked=true;setTimeout(descs,0);$('nameIn').value=pick(NAMES);draftFace=entryIds().length?aiFace(entryIds()[0]):randFace();faceMode=draftFace.img?'ai':'parts';setFaceMode(faceMode);{const H=roster.heir,hn=$('heirNote');hn.hidden=!H;if(H){hn.textContent=Tj('二代目として入門　父：')+H.name+Tj('（最高位 ')+H.bestName+'）'+(H.mom?Tj('・母：')+firstName(H.mom):'');$('nameIn').value=H.name[0]+pick(OP_B).slice(-1);$('homeIn').value=H.home||$('homeIn').value;}
+function openCreate(quick){if(!quick)LOG('create','open');creating=true;fillHomes();$('homeIn').value=pick(PREFS);const a15=$('a15');if(a15)a15.checked=true;const to=$('tOshi');if(to)to.checked=true;setTimeout(descs,0);$('nameIn').value=pick(NAMES);draftFace=entryIds().length?aiFace(entryIds()[0]):randFace();faceMode=draftFace.img?'ai':'parts';setFaceMode(faceMode);{const H=roster.heir,hn=$('heirNote');hn.hidden=!H;if(H){hn.textContent=Tj('二代目として入門　父：')+H.name+Tj('（最高位 ')+H.bestName+'）'+(H.mom?Tj('・母：')+firstName(H.mom):'');$('nameIn').value=H.name[0]+pick(OP_B).slice(-1);$('homeIn').value=H.home||$('homeIn').value;}
   // a son (not yet made heir) or a younger brother starts from the family's hometown; the player may still change it
   if(!H&&roster.sonOf&&roster.sonHome)$('homeIn').value=roster.sonHome;if(roster.siblingOf&&roster.siblingHome)$('homeIn').value=roster.siblingHome;}show('sCreate');facePrev=makeCanvas($('facePrev'),1);}
 function buildFaceOpts(){
@@ -1839,7 +1848,8 @@ function drawFacePrev(t){
   const img=portrait(draftFace,blink?'blink':'normal',false,Math.min(640,Math.round(W*d)));
   g.save();g.translate(W/2,H/2+bob);g.scale(1+pop,1+pop);g.drawImage(img,-W/2,-H/2,W,H);g.restore();
 }
-function enter(){
+let creating=false; // the create screen is open (to log people who leave it without entering)
+function enter(){creating=false;
   const name=($('nameIn').value||'').trim()||pick(NAMES);
   const type=document.querySelector('input[name=type]:checked').value;const s0=START[type];
   const age=+document.querySelector('input[name=age]:checked').value,AB=AGE_START[age];
@@ -2008,6 +2018,10 @@ function renderHome(){
   lastGain={};
   if(st.inj>=2){const d=document.createElement('p');d.style.cssText='grid-column:1 / -1;font-size:11px;color:#ff8a80;margin:0;white-space:nowrap';d.textContent=Tj('ケガで休場中：稽古も出場もできない。休んで治そう');sb.append(d);}
   else if((st.tiredB||0)>=1){const d=document.createElement('p');d.style.cssText='grid-column:1 / -1;font-size:11px;color:#ffb36b;margin:0';d.textContent=Tj('疲れがたまっている（')+st.tiredB+Tj('場所連続）：休まないとけがをしやすい');sb.append(d);}
+  /* before the first basho: show the hidden potential, and let the player enter again without wiping everything */
+  {const fresh=st.b===0&&!st.hist.length&&!st.basho&&!st.nisei&&!st.heir;$('hPot').hidden=!fresh;$('redoBtn').hidden=!fresh;
+   if(fresh){$('hPot').textContent=potentialText(st);redoArm(false);}}
+  setTimeout(a2hsMaybe,1500);
   $('hPower').textContent=Tj('伸びしろ ')+(g=>g>=1.2?Tj('大'):g>=1?Tj('ふつう'):g>=.85?Tj('やや小'):g>=.6?Tj('小'):Tj('わずか'))(ageGrowth(ageOf(st)))+Tj('・総合力 ')+Math.round((st.stats.oshi+st.stats.chikara+st.stats.waza+st.stats.hayasa)/4+(st.kg-90)*.1);
   const ab=$('hActs');ab.innerHTML='';const done=st.used>=TURNS;
   const dating=st.rom&&(st.rom.stage==='dating'||st.rom.stage==='engaged');
@@ -3605,7 +3619,7 @@ addEventListener('resize',()=>{crowdCache=null;if(cur==='sTitle')hero=makeCanvas
   if(cur==='sHome'&&avatar){const a=avatar.act;avatar=makeCanvas($('avatar'),102/84);avatar.act=a;}if(cur==='sKikyo')kCv=makeCanvas($('kCv'),220/400);if(cur==='sBout'){ring=makeCanvas($('ring'),330/400);faceCv=makeCanvas($('bFace'),1);}if(cur==='sResult'&&rc)rc=makeCanvas($('rCv'),4/3);});
 
 /* ---------- wire ---------- */
-$('newBtn').addEventListener('click',openCreate);
+$('newBtn').addEventListener('click',()=>openCreate());
 $('tGacha').addEventListener('click',()=>{loadRoster();openGacha('sTitle');});
 $('hGacha').addEventListener('click',()=>{persist();openGacha('sHome');});
 $('hSpk').addEventListener('click',e=>openWho(e.currentTarget.dataset.who));
@@ -3615,6 +3629,29 @@ $('randName').addEventListener('click',()=>{$('nameIn').value=pick(NAMES);}); //
 $('faceRand').addEventListener('click',()=>{draftFace=randAiFace();buildAiPick();buildFaceOpts();facePop=1;});
 $('modeAi').addEventListener('click',()=>setFaceMode('ai'));$('modeParts').addEventListener('click',()=>setFaceMode('parts'));
 $('enterBtn').addEventListener('click',enter);
+// quick start: everything on おまかせ (the create screen fills in a random name, face and hometown), straight into the game
+/* ホーム画面に追加: after the 3rd basho, once per device, unless it already runs as an app. Android Chrome gets the real install
+   prompt; iPhone Safari gets the steps; in-app browsers (LINE, X, Instagram...) are told to open the game in Safari / Chrome first */
+let a2hsEvt=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();a2hsEvt=e;});
+function a2hsMaybe(){try{if(!st||st.b<3||localStorage.getItem('ykz-a2hs'))return;
+  if(matchMedia('(display-mode: standalone)').matches||navigator.standalone||/[?&]from=(android|pwa)/.test(location.search))return;}catch(e){return;}
+  const ua=navigator.userAgent,inApp=/ Line\/|Instagram|FBAN|FBAV|Twitter|; wv\)/.test(ua),ios=/iPhone|iPad/.test(ua);
+  const t=inApp?Tj('SafariやChromeで開くと、このゲームをスマホのホーム画面に追加できます。次からアイコンひとつで、続きから遊べます。')
+    :a2hsEvt?Tj('ホーム画面に追加すると、アプリのようにアイコンひとつで続きから遊べます。')
+    :ios?Tj('ホーム画面に追加すると、アプリのようにアイコンひとつで続きから遊べます。\n画面下の［共有］ボタン →［ホーム画面に追加］')
+    :Tj('ホーム画面に追加すると、アプリのようにアイコンひとつで続きから遊べます。\nブラウザのメニュー →［ホーム画面に追加］');
+  $('a2hsTxt').textContent=t;$('a2hsGo').textContent=a2hsEvt?Tj('追加する'):Tj('わかった');$('a2hsBar').hidden=false;try{localStorage.setItem('ykz-a2hs','1');}catch(e){}LOG('a2hs','shown');}
+$('a2hsGo').addEventListener('click',async()=>{$('a2hsBar').hidden=true;if(a2hsEvt){try{a2hsEvt.prompt();const r=await a2hsEvt.userChoice;LOG('a2hs',r&&r.outcome==='accepted'?'ok':'no');}catch(e){}a2hsEvt=null;}else LOG('a2hs','ok');});
+$('a2hsNo').addEventListener('click',()=>{$('a2hsBar').hidden=true;LOG('a2hs','no');});
+/* 入門し直す (before the first basho only): the rikishi is removed and the create screen opens again. Cards, achievements and
+   the other rikishi stay. His money goes back to the stable minus the 300 支度金 the next recruit receives, so it cannot be farmed. */
+let redoT=null;function redoArm(on){const b=$('redoBtn');clearTimeout(redoT);b.classList.toggle('armed',on);
+  b.textContent=on?Tj('本当に入門し直す？（この力士は消える。もう一度押す）'):Tj('この力士をやめて、入門し直す（初場所の前だけ）');if(on)redoT=setTimeout(()=>redoArm(false),5000);}
+$('redoBtn').addEventListener('click',()=>{const b=$('redoBtn');if(!b.classList.contains('armed')){redoArm(true);return;}redoArm(false);
+  if(!st||st.b!==0||st.hist.length)return;const s=st;LOG('redo',Math.round((Date.now()-(parseInt(String(s.id).slice(1,9),36)||Date.now()))/1000)+'秒');
+  roster.money=(roster.money||0)+Math.max(0,(s.money||0)-300);if(s.items&&Object.keys(s.items).length)roster.itemPool=Object.assign(roster.itemPool||{},s.items);
+  delete roster.list[s.id];if(roster.active===s.id)roster.active=null;st=null;saveRoster();openCreate();});
+$('quickBtn').addEventListener('click',()=>{if($('newBtn').disabled)return;LOG('create','quick');openCreate(true);enter();});
 $('bashoBtn').addEventListener('click',startBasho);
 $('toTitle').addEventListener('click',()=>{persist();renderTitle();});
 try{history.replaceState({scr:'base'},'');history.pushState({scr:'sTitle'},'');}catch(e){}
