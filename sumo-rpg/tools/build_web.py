@@ -3,7 +3,8 @@
 # live site: https://yokozuna-sumo.pages.dev/ (Cloudflare Pages; was yokozuna.j2prco.workers.dev)
 import sys, shutil, json, os, zipfile
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));WEB=os.path.join(ROOT,'web')
-site=(sys.argv[1].rstrip('/')+'/') if len(sys.argv)>1 else ''
+# share previews (X, LINE, Facebook) need absolute URLs: default to the live site so a plain build never breaks them
+site=(sys.argv[1].rstrip('/')+'/') if len(sys.argv)>1 else 'https://yokozuna-sumo.pages.dev/'
 import runpy;runpy.run_path(os.path.join(ROOT,'tools','make_index.py'))  # index.html from game.html, with ?v= stamps
 html=open(os.path.join(ROOT,'index.html'),encoding='utf-8').read()
 html=html.replace('<meta name="claude:viewport-fit-sides" content="cover">\n','')
@@ -25,7 +26,10 @@ meta=f'''<title>横綱への道</title>
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 {f'<meta property="og:url" content="{site}">' if site else ''}
-<meta name="twitter:card" content="summary_large_image">'''
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="横綱への道">
+<meta name="twitter:description" content="{desc}">
+<meta name="twitter:image" content="{site}og-image.jpg?v=3">'''
 assert html.count('<title>横綱への道</title>')==1
 html=html.replace('<title>横綱への道</title>',meta)
 # version stamp: the game compares its BUILD with version.txt online and offers an update when they differ
