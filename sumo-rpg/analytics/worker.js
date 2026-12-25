@@ -11,6 +11,27 @@ const SNS = [[/^(t\.co|(mobile\.)?(x|twitter)\.com)$/, 'x'], [/(^|\.)instagram\.
   [/(^|\.)threads\.(net|com)$/, 'threads'], [/(^|\.)tiktok\.com$/, 'tiktok'], [/(^|\.)line\.me$/, 'line'], [/(^|\.)youtube\.com$|^youtu\.be$/, 'youtube'],
   [/(^|\.)bsky\.app$/, 'bluesky'], [/(^|\.)note\.com$/, 'note'], [/(^|\.)reddit\.com$/, 'reddit']];
 const normSrc = s => { for (const [re, n] of SNS) if (re.test(s)) return n; return s; };
+/* 日別グラフの経路：甲子園台帳・X・Instagram・ダイレクトの4つにまとめる（それ以外はグラフに入れない） */
+const ROUTES = [['kokoshinro', '甲子園台帳', '#d9773a'], ['x', 'X', '#3d7fd6'], ['instagram', 'Instagram', '#c2408f'], ['direct', 'ダイレクト', '#8a8f98']];
+const routeOf = s => s === 'direct' ? 'direct' : /^kokoshinro/.test(s) ? 'kokoshinro' : s === 'x' || /^x_/.test(s) ? 'x' : s === 'instagram' ? 'instagram' : null;
+/* 日別の利用者（端末）を経路別に積み上げた棒グラフ（SVG）。期間の毎日を並べ、来なかった日は 0 */
+function routeChart(daily, since, until) {
+  const dd = []; for (let t = Date.parse(since + 'T00:00:00Z'), e = Date.parse(until + 'T00:00:00Z'); t <= e; t += 86400e3) dd.push(new Date(t).toISOString().slice(0, 10));
+  const V = {}, tot = {}; for (const r of daily) { const k = routeOf(r.src); if (!k) continue; const x = V[r.day] || (V[r.day] = {}); x[k] = (x[k] || 0) + (Number(r.users) || 0); tot[k] = (tot[k] || 0) + (Number(r.users) || 0); }
+  const sums = dd.map(x => ROUTES.reduce((a, [k]) => a + ((V[x] || {})[k] || 0), 0)), mx0 = Math.max(0, ...sums);
+  if (!mx0) return '<p class="none">この期間に、この4つの経路から来た人はまだいません。</p>';
+  const step = mx0 <= 5 ? 1 : mx0 <= 10 ? 2 : mx0 <= 25 ? 5 : mx0 <= 50 ? 10 : Math.ceil(mx0 / 50) * 10, mx = Math.ceil(mx0 / step) * step;
+  const W = 360, H = 200, L = 24, B = 22, T = 8, Rr = 4, pw = W - L - Rr, ph = H - T - B, cw = pw / dd.length, bw = Math.max(1.5, Math.min(22, cw * .72)), y = v => T + ph - v / mx * ph;
+  let g = ''; for (let v = 0; v <= mx; v += step) g += `<line x1="${L}" x2="${W - Rr}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="gl"/><text x="${L - 4}" y="${(y(v) + 3.5).toFixed(1)}" text-anchor="end">${v}</text>`;
+  const lab = d => d.slice(5).replace('-', '/').replace(/^0/, '').replace('/0', '/'), every = Math.ceil(dd.length / 6);
+  let bars = ''; dd.forEach((x, i) => { const cx = L + cw * i + (cw - bw) / 2; let acc = 0;
+    for (const [k, nm, c] of ROUTES) { const v = (V[x] || {})[k] || 0; if (!v) continue; const y1 = y(acc + v), h = y(acc) - y1; acc += v;
+      bars += `<rect x="${cx.toFixed(1)}" y="${y1.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0, h - .6).toFixed(1)}" fill="${c}" rx="1.5"><title>${lab(x)} ${nm} ${v}人</title></rect>`; }
+    const last = i === dd.length - 1; // the last day is always labelled, right-aligned so it is not cut off; a regular label too close to it is skipped
+    if (last || (i % every === 0 && dd.length - 1 - i >= every * .6)) bars += `<text x="${(last ? Math.min(W - Rr, L + cw * i + cw / 2 + 10) : L + cw * i + cw / 2).toFixed(1)}" y="${H - 6}" text-anchor="${last ? 'end' : 'middle'}">${lab(x)}</text>`; });
+  const legend = ROUTES.map(([k, nm, c]) => `<span><i style="background:${c}"></i>${nm} <b>${tot[k] || 0}</b></span>`).join('');
+  return `<figure class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="日別の利用者（経路別の積み上げ）">${g}${bars}</svg><figcaption class="lg">${legend}<small>人数は日ごとの端末数の合計</small></figcaption></figure>`;
+}
 const day = (d = new Date()) => new Date(d.getTime() + 9 * 3600e3).toISOString().slice(0, 10); // 日本時間の日付
 /* ボット・クローラー：自動ツールの User-Agent か、データセンター・クラウドの通信会社から来た端末。ふだんの集計からは除く（&bots=1 で含める） */
 const BOT_ORG = ['Amazon', 'Google LLC', 'Meta Platforms', 'Microsoft', 'Palo Alto', 'M247', 'VPN', 'OVH', 'DigitalOcean', 'Hetzner', 'Akamai', 'Cloudflare', 'Anthropic', 'INCUBATEC', 'code200', 'Linode', 'Oracle', 'Alibaba', 'Tencent', 'Contabo', 'Vultr', 'Leaseweb', 'Datacamp', 'Zscaler'];
@@ -143,6 +164,8 @@ details summary{cursor:pointer;color:var(--acc);font-size:13.5px;padding:8px 0}
 .gs{display:inline-flex;gap:4px;flex-wrap:wrap;vertical-align:middle}.g{font:700 12px/1.2 ui-monospace,monospace;padding:2px 6px;border-radius:6px;background:var(--line);color:var(--fg)}.g small{font-weight:500;margin-left:2px;opacity:.8}
 .g.S{background:#7a1f1f;color:#fff}.g.A{background:#c0522d;color:#fff}.g.B{background:#d9b45a;color:#2a2010}.kg{font-size:12px;color:var(--mut);align-self:center}
 .rk li{grid-template-columns:52px 1fr 32px}.rk .t{display:flex;gap:4px;flex-wrap:wrap}
+.chart{margin:0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 10px 8px}.chart svg{display:block;width:100%;height:auto}.chart text{font-size:10px;fill:var(--mut);font-family:inherit}.chart .gl{stroke:var(--line);stroke-width:1}
+.chart .lg{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px;font-size:12.5px;align-items:center}.chart .lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}.chart .lg small{flex-basis:100%;color:var(--mut);font-size:11px}
 .daysep{font-size:12.5px;font-weight:700;color:var(--acc);margin:10px 0 0;border-bottom:1px solid var(--line);padding-bottom:2px}
 </style></head><body><main>
 `;
@@ -190,6 +213,7 @@ function page(d, key) {
 <button type="button" class="reload" id="reload" onclick="this.classList.add('busy');this.textContent='更新中…';location.reload()">↻ 更新</button>
 <p class="period">${esc(d.since)} 〜 ${esc(d.until)}（日本時間）。人数は端末ごと（同じ人でもスマホとパソコンなら2人）。</p>
 <section class="kpis" aria-label="期間の合計">${kpi}</section>
+<h2>日別のアクセス（経路別）</h2>${routeChart(d.daily, d.since, d.until)}
 <h2>流入元ごと</h2>${cards}
 <h2>いまの番付</h2>${rankSec}
 <h2>端末</h2>${(d.devs || []).length ? `<ul class="list">${d.devs.map(x => `<li><span>${esc(x.dev)}</span><b>${n(x.users)}人</b></li>`).join('')}</ul>` : '<p class="none">まだ記録がありません（11/9 から記録）。</p>'}
