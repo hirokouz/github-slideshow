@@ -1,0 +1,11 @@
+# コマンドで Worker を公開するときの設定（npx wrangler deploy）。ダッシュボードやコネクタで公開するなら不要。
+name = "yokozuna-hit"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "yokozuna-analytics"
+database_id = "68feff66-e5fd-4699-a5d1-6162e0d46689"
+
+# シークレット（このファイルには書かない）:  npx wrangler secret put ADMIN_KEY

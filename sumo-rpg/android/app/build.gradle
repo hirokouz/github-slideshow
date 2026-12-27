@@ -1,0 +1,41 @@
+// 「横綱への道」 Android app: a Trusted Web Activity, i.e. the public site shown full screen by Chrome.
+// The game itself is not in the app, so publishing the web ZIP updates the app too. See ../README.md
+plugins { id 'com.android.application' }
+
+def keys = new Properties()
+def keyFile = file(System.getenv('YKZ_KEYSTORE_PROPERTIES') ?: rootProject.file('keystore.properties'))
+if (keyFile.exists()) keyFile.withInputStream { keys.load(it) }
+
+android {
+    namespace 'dev.pages.yokozunasumo'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'dev.pages.yokozunasumo' // can never change once the app is on Google Play
+        minSdk 24
+        targetSdk 36
+        versionCode 1   // +1 for every upload to Play Console
+        versionName '1.0.0'
+    }
+    signingConfigs {
+        if (keyFile.exists()) release {
+            storeFile new File(keyFile.parentFile, keys.storeFile)
+            storePassword keys.storePassword
+            keyAlias keys.keyAlias
+            keyPassword keys.keyPassword
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            if (keyFile.exists()) signingConfig signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0' }
