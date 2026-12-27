@@ -60,6 +60,12 @@ if SITE=='embed':
     LIVE=r"/(^|\.)yokozuna-sumo\.pages\.dev$/.test(location.hostname)"  # what switches on the log, the crash report and the service worker
     assert html.count(LIVE)==3;html=html.replace(LIVE,'false');assert 'test(location.hostname)' not in html
     html=html.replace('<title>','<meta name="robots" content="noindex">\n<title>',1)
+    # Cloudflare Pages adds its Web Analytics script to the <body> tag of every page (workers-sdk, pages-shared/asset-server/handler.ts),
+    # also when Cache-Control says no-transform. The tag is optional in HTML, so this page leaves it out and gets no script.
+    # The Content-Security-Policy below is the second lock: the browser refuses every other host
+    html,n=re.subn(r'</?body>\n?','',html);assert n==2,n
+    hd=os.path.join(WEB,'_headers');h=open(hd).read()
+    if '/embed\n' not in h:open(hd,'a').write(''.join(u+"\n  Content-Security-Policy: default-src 'self' 'unsafe-inline' data: blob:\n" for u in ['/embed','/embed.html']))
     open(os.path.join(WEB,'embed.html'),'w',encoding='utf-8').write(html)
     shutil.rmtree(os.path.join(WEB,'fonts'),ignore_errors=True);shutil.move(os.path.join(OUT,'fonts'),os.path.join(WEB,'fonts'));shutil.rmtree(OUT)
     OUT=WEB
