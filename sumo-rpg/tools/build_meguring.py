@@ -1,11 +1,13 @@
 # Build the ZIP for the game-posting site ゲームメグリン (game.meguring.com): sumo-rpg/yokozuna-meguring.zip
-# usage: python3 tools/build_meguring.py [plicy]   (needs: pip install fonttools brotli)
+# usage: python3 tools/build_meguring.py [plicy|embed]   (needs: pip install fonttools brotli)
 #        'plicy' writes sumo-rpg/yokozuna-plicy.zip for PLiCy (plicy.net): same copy, its share links counted apart
+#        'embed' adds embed.html and fonts/ to web/ and yokozuna-web.zip: the page 無料ゲームnet (game16.net) shows in a frame.
+#        That site forbids usage logs without consent, so this page never logs, even on the live site
 # Posted games may not talk to other servers there, so this copy carries its own fonts (subset, OFL) instead of
 # Google Fonts. The usage log, the service worker and the update check already run only on the public site.
 import os, re, runpy, shutil, sys, urllib.request, zipfile
 from fontTools import subset
-ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));SITE='plicy' if 'plicy' in sys.argv[1:] else 'meguring';OUT=os.path.join(ROOT,SITE)
+ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));SITE=next((a for a in sys.argv[1:] if a in ('plicy','embed')),'meguring');OUT=os.path.join(ROOT,SITE)
 CACHE=os.environ.get('FONT_CACHE') or os.path.join(ROOT,'.font-cache')
 RAW='https://raw.githubusercontent.com/google/fonts/main/'
 # css family, weight, path in google/fonts, latin only
@@ -52,12 +54,19 @@ for p in LICENSES:shutil.copy(fetch(p),os.path.join(OUT,'fonts',p.split('/')[1]+
 html,n=re.subn(r'<link [^>]*https://fonts\.(?:googleapis|gstatic)\.com[^>]*>\n?','',html);assert n==3,n
 html,n=re.subn(r"\{const l=document\.createElement\('link'\);l\.rel='stylesheet';l\.href='https://fonts\.googleapis\.com[^']*';document\.head\.append\(l\);\}",'',html);assert n==1,n
 html=html.replace('<style>','<style>\n'+face,1)
-html,n=re.subn(r'\?from=share','?from='+SITE+'_share',html);assert n>=2,n  # links shared from this copy are counted apart
+html,n=re.subn(r'\?from=share','?from='+{'embed':'game16'}.get(SITE,SITE)+'_share',html);assert n>=2,n  # links shared from this copy are counted apart
 assert 'fonts.g' not in html
-open(os.path.join(OUT,'index.html'),'w',encoding='utf-8').write(html)
-for f in ['faces.js','cast.js','women.js','tani.js','en.js','en2.js','title.webp','favicon.png','apple-touch-icon.png']:shutil.copy(os.path.join(WEB,f),os.path.join(OUT,f))
-for d in ['art','shots','bgm']:shutil.copytree(os.path.join(WEB,d),os.path.join(OUT,d))
-z=os.path.join(ROOT,'yokozuna-'+SITE+'.zip')
+if SITE=='embed':
+    LIVE=r"/(^|\.)yokozuna-sumo\.pages\.dev$/.test(location.hostname)"  # what switches on the log, the crash report and the service worker
+    assert html.count(LIVE)==3;html=html.replace(LIVE,'false');assert 'test(location.hostname)' not in html
+    html=html.replace('<title>','<meta name="robots" content="noindex">\n<title>',1)
+    open(os.path.join(WEB,'embed.html'),'w',encoding='utf-8').write(html)
+    shutil.rmtree(os.path.join(WEB,'fonts'),ignore_errors=True);shutil.move(os.path.join(OUT,'fonts'),os.path.join(WEB,'fonts'));shutil.rmtree(OUT)
+    OUT=WEB
+else:open(os.path.join(OUT,'index.html'),'w',encoding='utf-8').write(html)
+for f in [] if SITE=='embed' else ['faces.js','cast.js','women.js','tani.js','en.js','en2.js','title.webp','favicon.png','apple-touch-icon.png']:shutil.copy(os.path.join(WEB,f),os.path.join(OUT,f))
+for d in [] if SITE=='embed' else ['art','shots','bgm']:shutil.copytree(os.path.join(WEB,d),os.path.join(OUT,d))
+z=os.path.join(ROOT,'yokozuna-'+{'embed':'web'}.get(SITE,SITE)+'.zip')
 with zipfile.ZipFile(z,'w',zipfile.ZIP_DEFLATED) as zz:
     for dp,dn,fn in os.walk(OUT):
         for f in sorted(fn):full=os.path.join(dp,f);zz.write(full,os.path.relpath(full,OUT))
