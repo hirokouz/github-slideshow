@@ -1,10 +1,11 @@
 # Build the ZIP for the game-posting site ゲームメグリン (game.meguring.com): sumo-rpg/yokozuna-meguring.zip
-# usage: python3 tools/build_meguring.py        (needs: pip install fonttools brotli)
+# usage: python3 tools/build_meguring.py [plicy]   (needs: pip install fonttools brotli)
+#        'plicy' writes sumo-rpg/yokozuna-plicy.zip for PLiCy (plicy.net): same copy, its share links counted apart
 # Posted games may not talk to other servers there, so this copy carries its own fonts (subset, OFL) instead of
 # Google Fonts. The usage log, the service worker and the update check already run only on the public site.
-import os, re, runpy, shutil, urllib.request, zipfile
+import os, re, runpy, shutil, sys, urllib.request, zipfile
 from fontTools import subset
-ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));OUT=os.path.join(ROOT,'meguring')
+ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));SITE='plicy' if 'plicy' in sys.argv[1:] else 'meguring';OUT=os.path.join(ROOT,SITE)
 CACHE=os.environ.get('FONT_CACHE') or os.path.join(ROOT,'.font-cache')
 RAW='https://raw.githubusercontent.com/google/fonts/main/'
 # css family, weight, path in google/fonts, latin only
@@ -24,7 +25,7 @@ def fetch(path):
         open(dst,'wb').write(data)
     return dst
 
-runpy.run_path(os.path.join(ROOT,'tools','build_web.py'))  # start from the public release: same game, art split into files
+sys.argv=sys.argv[:1];runpy.run_path(os.path.join(ROOT,'tools','build_web.py'))  # start from the public release: same game, art split into files
 WEB=os.path.join(ROOT,'web')
 html=open(os.path.join(WEB,'index.html'),encoding='utf-8').read()
 ver=open(os.path.join(WEB,'version.txt')).read().strip()
@@ -51,12 +52,12 @@ for p in LICENSES:shutil.copy(fetch(p),os.path.join(OUT,'fonts',p.split('/')[1]+
 html,n=re.subn(r'<link [^>]*https://fonts\.(?:googleapis|gstatic)\.com[^>]*>\n?','',html);assert n==3,n
 html,n=re.subn(r"\{const l=document\.createElement\('link'\);l\.rel='stylesheet';l\.href='https://fonts\.googleapis\.com[^']*';document\.head\.append\(l\);\}",'',html);assert n==1,n
 html=html.replace('<style>','<style>\n'+face,1)
-html,n=re.subn(r'\?from=share','?from=meguring_share',html);assert n>=2,n  # links shared from this copy are counted apart
+html,n=re.subn(r'\?from=share','?from='+SITE+'_share',html);assert n>=2,n  # links shared from this copy are counted apart
 assert 'fonts.g' not in html
 open(os.path.join(OUT,'index.html'),'w',encoding='utf-8').write(html)
 for f in ['faces.js','cast.js','women.js','tani.js','en.js','en2.js','title.webp','favicon.png','apple-touch-icon.png']:shutil.copy(os.path.join(WEB,f),os.path.join(OUT,f))
 for d in ['art','shots','bgm']:shutil.copytree(os.path.join(WEB,d),os.path.join(OUT,d))
-z=os.path.join(ROOT,'yokozuna-meguring.zip')
+z=os.path.join(ROOT,'yokozuna-'+SITE+'.zip')
 with zipfile.ZipFile(z,'w',zipfile.ZIP_DEFLATED) as zz:
     for dp,dn,fn in os.walk(OUT):
         for f in sorted(fn):full=os.path.join(dp,f);zz.write(full,os.path.relpath(full,OUT))
@@ -64,3 +65,4 @@ print('built',z,round(os.path.getsize(z)/1e6,1),'MB')
 n=sum(len(f) for _,_,f in os.walk(OUT));pics=sum(f.endswith(('.jpg','.png','.webp')) for _,_,fs in os.walk(OUT) for f in fs)
 assert n<=2000 and pics<=1200 and os.path.getsize(z)<350e6,(n,pics)  # limits of the site, 2026-12
 print(n,'files,',pics,'pictures')
+assert SITE!='plicy' or os.path.getsize(os.path.join(OUT,'index.html'))<500_000  # PLiCy: index.html under 500 KB

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://yokozuna-sumo.pages.dev/sitemap.xml

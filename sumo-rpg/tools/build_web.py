@@ -9,8 +9,16 @@ import runpy;runpy.run_path(os.path.join(ROOT,'tools','make_index.py'))  # index
 html=open(os.path.join(ROOT,'index.html'),encoding='utf-8').read()
 html=html.replace('<meta name="claude:viewport-fit-sides" content="cover">\n','')
 desc='序ノ口の新弟子から、稽古と本場所で番付を上げていく相撲育成RPG。めざすは綱を締めるその日。'
-meta=f'''<title>横綱への道</title>
-<meta name="description" content="{desc}">
+# what search engines show: the title says what the game is; share cards keep the short name
+search_title='横綱への道｜スマホで遊べる無料の相撲育成RPG'
+search_desc='無料・登録なしで遊べる相撲の育成RPG。新弟子として入門し、稽古と本場所で番付を上げて横綱をめざします。スマホのブラウザですぐ始められ、宿敵、タニマチ、結婚、引退と断髪式まで力士の一生を楽しめます。'
+ld=json.dumps({'@context':'https://schema.org','@type':['VideoGame','WebApplication'],'name':'横綱への道','url':site,'image':site+'og-image.jpg','description':search_desc,
+  'inLanguage':['ja','en'],'genre':['育成RPG','相撲'],'applicationCategory':'GameApplication','operatingSystem':'Any','gamePlatform':['Web browser','Android','iOS'],
+  'playMode':'SinglePlayer','isAccessibleForFree':True,'offers':{'@type':'Offer','price':'0','priceCurrency':'JPY'}},ensure_ascii=False)
+meta=f'''<title>{search_title}</title>
+<meta name="description" content="{search_desc}">
+<link rel="canonical" href="{site}">
+<script type="application/ld+json">{ld}</script>
 <meta name="theme-color" content="#0d1430">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -32,6 +40,10 @@ meta=f'''<title>横綱への道</title>
 <meta name="twitter:image" content="{site}og-image.jpg?v=3">'''
 assert html.count('<title>横綱への道</title>')==1
 html=html.replace('<title>横綱への道</title>',meta)
+assert html.count('EN.tr(document.title)')==1;html=html.replace('EN.tr(document.title)',"EN.tr('横綱への道')")  # the English title is keyed by the short name
+# without robots.txt and sitemap.xml the host answers those addresses with the game page
+open(os.path.join(WEB,'robots.txt'),'w').write('User-agent: *\nAllow: /\n\nSitemap: '+site+'sitemap.xml\n')
+open(os.path.join(WEB,'sitemap.xml'),'w').write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+''.join('<url><loc>'+site+p+'</loc></url>\n' for p in ['','guide'])+'</urlset>\n')
 # split the rikishi art into its own files: web/faces.js and web/cast.js keep only names and links, so the game starts after
 # about 0.2 MB instead of 5 MB. The pictures (web/art/<hash>.webp|jpg) load in the background, the first ones needed first
 import re, base64, hashlib
@@ -61,7 +73,7 @@ json.dump({'id':'./','name':'横綱への道','short_name':'横綱への道','st
   open(os.path.join(WEB,'manifest.webmanifest'),'w',encoding='utf-8'),ensure_ascii=False,indent=1)
 # cache the big art files for a day on hosts that read _headers (Cloudflare Pages / Netlify)
 open(os.path.join(WEB,'_headers'),'w').write('/*.js\n  Cache-Control: public, max-age=86400\n/*.png\n  Cache-Control: public, max-age=604800\n/art/*\n  Cache-Control: public, max-age=31536000, immutable\n/sw.js\n  Cache-Control: no-cache\n/version.txt\n  Cache-Control: no-store\n/bgm/*\n  Cache-Control: public, max-age=2592000\n')
-for f in ['sw.js',os.path.join('.well-known','assetlinks.json'),'privacy.html','og-image.jpg']:assert os.path.exists(os.path.join(WEB,f)),f+' is missing'
+for f in ['sw.js',os.path.join('.well-known','assetlinks.json'),'privacy.html','guide.html','og-image.jpg']:assert os.path.exists(os.path.join(WEB,f)),f+' is missing'
 z=os.path.join(ROOT,'yokozuna-web.zip')
 with zipfile.ZipFile(z,'w',zipfile.ZIP_DEFLATED) as zz:
     for dp,dn,fn in os.walk(WEB):
