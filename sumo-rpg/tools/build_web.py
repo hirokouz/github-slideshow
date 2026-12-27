@@ -43,7 +43,7 @@ html=html.replace('<title>横綱への道</title>',meta)
 assert html.count('EN.tr(document.title)')==1;html=html.replace('EN.tr(document.title)',"EN.tr('横綱への道')")  # the English title is keyed by the short name
 # without robots.txt and sitemap.xml the host answers those addresses with the game page
 open(os.path.join(WEB,'robots.txt'),'w').write('User-agent: *\nAllow: /\n\nSitemap: '+site+'sitemap.xml\n')
-open(os.path.join(WEB,'sitemap.xml'),'w').write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+''.join('<url><loc>'+site+p+'</loc></url>\n' for p in ['','guide'])+'</urlset>\n')
+open(os.path.join(WEB,'sitemap.xml'),'w').write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+''.join('<url><loc>'+site+p+'</loc></url>\n' for p in ['','guide','shikona/'])+'</urlset>\n')
 # split the rikishi art into its own files: web/faces.js and web/cast.js keep only names and links, so the game starts after
 # about 0.2 MB instead of 5 MB. The pictures (web/art/<hash>.webp|jpg) load in the background, the first ones needed first
 import re, base64, hashlib
@@ -74,6 +74,8 @@ json.dump({'id':'./','name':'横綱への道','short_name':'横綱への道','st
 # cache the big art files for a day on hosts that read _headers (Cloudflare Pages / Netlify)
 open(os.path.join(WEB,'_headers'),'w').write('/*.js\n  Cache-Control: public, max-age=86400\n/*.png\n  Cache-Control: public, max-age=604800\n/art/*\n  Cache-Control: public, max-age=31536000, immutable\n/sw.js\n  Cache-Control: no-cache\n/version.txt\n  Cache-Control: no-store\n/bgm/*\n  Cache-Control: public, max-age=2592000\n')
 for f in ['sw.js',os.path.join('.well-known','assetlinks.json'),'privacy.html','guide.html','og-image.jpg']:assert os.path.exists(os.path.join(WEB,f)),f+' is missing'
+# 四股名メーカー: https://yokozuna-sumo.pages.dev/shikona/
+runpy.run_path(os.path.join(ROOT,'shikona','build.py'))['build'](site,os.path.join(WEB,'shikona'))
 z=os.path.join(ROOT,'yokozuna-web.zip')
 with zipfile.ZipFile(z,'w',zipfile.ZIP_DEFLATED) as zz:
     for dp,dn,fn in os.walk(WEB):
