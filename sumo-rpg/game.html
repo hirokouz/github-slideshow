@@ -1800,7 +1800,7 @@ function refreshTitleFaces(){
 let demo=null;
 const FV=window.__F||{on:false,at(){},step(){}};
 const isFirst=()=>!(Object.keys(roster.list).length||roster.hall.length||Object.keys(roster.kmBook||{}).length||Object.keys(roster.cards||{}).length);
-function makeDemo(){const ids=entryIds();if(ids.length<2)return null;const me=aiFace(ids[0]),op=aiFace(ids[2]||ids[1]);let on;const name=pick(NAMES);do{on=pick(OP_A)+pick(OP_B);}while(on===name);
+function makeDemo(){const ids=entryIds();if(ids.length<2)return null;const me=aiFace(ids[0]),op=aiFace(ids[2]||ids[1]);let on;const ny=nyumon(),name=ny?ny.name:pick(NAMES);do{on=pick(OP_A)+pick(OP_B);}while(on===name);
   wantArt(ids[0],op.img);const lv=levelOf(0)*.8;
   return{st:{name,face:me,kg:START.oshi.kg,pos:0,b:0,height:profileSeed('oshi').height,maezumo:true},
     B:{opp:{name:on,age:16,pos:0,mae:true,style:'yotsu',stats:{oshi:lv,chikara:lv,waza:lv,hayasa:lv},kg:104,height:182,face:op,mawashi:'#26262e',zan:true}},fx:[],cam:{z:1,fx:0,shake:0},gyX:null,anim:null,ok:false};}
@@ -1934,7 +1934,10 @@ function closeEdit(save){createMode(false);facePrev=null;
   show('sBout');if(save)nextBout();else FV.at('1番目の結果');}
 function openCreate(quick){createMode(false);if(!quick)LOG('create','open');if(!quick)FV.at('入門画面');creating=true;fillHomes();$('homeIn').value=pick(PREFS);const a15=$('a15');if(a15)a15.checked=true;const to=$('tOshi');if(to)to.checked=true;setTimeout(descs,0);$('nameIn').value=pick(NAMES);draftFace=entryIds().length?aiFace(entryIds()[0]):randFace();faceMode=draftFace.img?'ai':'parts';setFaceMode(faceMode);{const H=roster.heir,hn=$('heirNote');hn.hidden=!H;if(H){hn.textContent=Tj('二代目として入門　父：')+H.name+Tj('（最高位 ')+H.bestName+'）'+(H.mom?Tj('・母：')+firstName(H.mom):'');$('nameIn').value=H.name[0]+pick(OP_B).slice(-1);$('homeIn').value=H.home||$('homeIn').value;}
   // a son (not yet made heir) or a younger brother starts from the family's hometown; the player may still change it
-  if(!H&&roster.sonOf&&roster.sonHome)$('homeIn').value=roster.sonHome;if(roster.siblingOf&&roster.siblingHome)$('homeIn').value=roster.siblingHome;}show('sCreate');facePrev=makeCanvas($('facePrev'),1);}
+  if(!H&&roster.sonOf&&roster.sonHome)$('homeIn').value=roster.sonHome;if(roster.siblingOf&&roster.siblingHome)$('homeIn').value=roster.siblingHome;}nyumonFill();show('sCreate');facePrev=makeCanvas($('facePrev'),1);}
+/* 四股名メーカー (/shikona/) hands over the shikona, hometown and style through localStorage (same browser only, valid for a day) */
+function nyumon(){try{const n=JSON.parse(localStorage.getItem('ykz-nyumon')||'null');if(n&&Date.now()-n.t<864e5&&/^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]{1,6}$/u.test(n.name))return n;}catch(e){}return null;}
+function nyumonFill(){const n=nyumon();if(!n)return;$('nameIn').value=n.name;if(PREFS.includes(n.home))$('homeIn').value=n.home;const r={oshi:'tOshi',yotsu:'tYotsu',waza:'tWaza'}[n.type];if(r)$(r).checked=true;}
 function buildFaceOpts(){
   const box=$('faceOpts');box.innerHTML='';
   for(const k in FACE_OPTS){const o=FACE_OPTS[k];const row=document.createElement('div');row.className='fopt';
@@ -1955,6 +1958,7 @@ function drawFacePrev(t){
 let creating=false; // the create screen is open (to log people who leave it without entering)
 function enter(quick){creating=false;
   const name=($('nameIn').value||'').trim()||pick(NAMES);
+  try{localStorage.removeItem('ykz-nyumon');}catch(e){}
   const type=document.querySelector('input[name=type]:checked').value;const s0=START[type];
   const age=+document.querySelector('input[name=age]:checked').value,AB=AGE_START[age];
   st={id:'r'+Date.now().toString(36)+Math.floor(Math.random()*1e4),name,type,stats:{oshi:s0.oshi+AB.b,chikara:s0.chikara+AB.b,waza:s0.waza+AB.b,hayasa:s0.hayasa+AB.b},kg:s0.kg+AB.kg,fat:10,inj:0,pos:AB.pos,b:0,used:0,
