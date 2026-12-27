@@ -12,3 +12,11 @@ sumo-rpg/_test.html
 sumo-rpg/web/version.txt
 sumo-rpg/web/test.html
 sumo-rpg/web/old.html
+!sumo-rpg/web/sw.js
+sumo-rpg/android/.gradle/
+sumo-rpg/android/build/
+sumo-rpg/android/app/build/
+sumo-rpg/android/local.properties
+*.keystore
+*.jks
+keystore.properties

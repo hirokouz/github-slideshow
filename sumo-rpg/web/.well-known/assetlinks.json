@@ -1,0 +1,10 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "dev.pages.yokozunasumo",
+    "sha256_cert_fingerprints": [
+      "C0:16:E9:47:76:4D:E4:30:EB:7A:91:DF:CB:55:0D:B7:4F:26:00:92:0A:E3:BC:2E:C4:68:2A:0B:4C:5F:89:3A"
+    ]
+  }
+}]
