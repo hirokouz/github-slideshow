@@ -1,0 +1,62 @@
+# Build the ZIP for the game-posting site ゲームメグリン (game.meguring.com): sumo-rpg/yokozuna-meguring.zip
+# usage: python3 tools/build_meguring.py        (needs: pip install fonttools brotli)
+# Posted games may not talk to other servers there, so this copy carries its own fonts (subset, OFL) instead of
+# Google Fonts. The usage log, the service worker and the update check already run only on the public site.
+import os, re, runpy, shutil, urllib.request, zipfile
+from fontTools import subset
+ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));OUT=os.path.join(ROOT,'meguring')
+CACHE=os.environ.get('FONT_CACHE') or os.path.join(ROOT,'.font-cache')
+RAW='https://raw.githubusercontent.com/google/fonts/main/'
+# css family, weight, path in google/fonts, latin only
+FONTS=[('Yuji Boku',400,'ofl/yujiboku/YujiBoku-Regular.ttf',False),
+       ('Shippori Mincho B1',600,'ofl/shipporiminchob1/ShipporiMinchoB1-SemiBold.ttf',False),
+       ('Shippori Mincho B1',800,'ofl/shipporiminchob1/ShipporiMinchoB1-ExtraBold.ttf',False),
+       ('Zen Kaku Gothic New',500,'ofl/zenkakugothicnew/ZenKakuGothicNew-Medium.ttf',False),
+       ('Zen Kaku Gothic New',700,'ofl/zenkakugothicnew/ZenKakuGothicNew-Bold.ttf',False),
+       ('Kaushan Script',400,'ofl/kaushanscript/KaushanScript-Regular.ttf',True)]
+LICENSES=['ofl/yujiboku/OFL.txt','ofl/shipporiminchob1/OFL.txt','ofl/zenkakugothicnew/OFL.txt','ofl/kaushanscript/OFL.txt']
+
+def fetch(path):
+    dst=os.path.join(CACHE,path.replace('/','_'))
+    if not os.path.exists(dst):
+        os.makedirs(CACHE,exist_ok=True)
+        with urllib.request.urlopen(RAW+path) as r:data=r.read()
+        open(dst,'wb').write(data)
+    return dst
+
+runpy.run_path(os.path.join(ROOT,'tools','make_index.py'))
+html=open(os.path.join(ROOT,'index.html'),encoding='utf-8').read()
+shutil.rmtree(OUT,ignore_errors=True);os.makedirs(os.path.join(OUT,'fonts'))
+
+# every character the game shows, plus JIS level 1 kanji for ring names the player types
+chars=set(html)|{chr(c) for c in range(0x20,0x7f)}
+for f in ['en.js','en2.js']:chars|=set(open(os.path.join(ROOT,f),encoding='utf-8').read())
+for hi in range(0x81,0x99):
+    for lo in range(0x40,0xfd):
+        try:chars.add(bytes([hi,lo]).decode('cp932'))
+        except UnicodeDecodeError:pass
+face=''
+for fam,w,path,latin in FONTS:
+    name=os.path.basename(path).replace('.ttf','.woff2')
+    o=subset.Options();o.flavor='woff2';o.layout_features=['*']
+    s=subset.Subsetter(o);s.populate(text=''.join(c for c in chars if not latin or ord(c)<0x250))
+    font=subset.load_font(fetch(path),o);s.subset(font);subset.save_font(font,os.path.join(OUT,'fonts',name),o)
+    face+=f'@font-face{{font-family:"{fam}";font-weight:{w};font-display:swap;src:url(fonts/{name}) format("woff2")}}\n'
+for p in LICENSES:shutil.copy(fetch(p),os.path.join(OUT,'fonts',p.split('/')[1]+'-OFL.txt'))
+
+html,n=re.subn(r'<link [^>]*https://fonts\.(?:googleapis|gstatic)\.com[^>]*>\n?','',html);assert n==3,n
+html,n=re.subn(r"\{const l=document\.createElement\('link'\);l\.rel='stylesheet';l\.href='https://fonts\.googleapis\.com[^']*';document\.head\.append\(l\);\}",'',html);assert n==1,n
+html=html.replace('<style>','<style>\n'+face,1)
+html=html.replace('<meta name="claude:viewport-fit-sides" content="cover">\n','')
+html,n=re.subn(r'\?from=share','?from=meguring_share',html);assert n>=2,n  # links shared from this copy are counted apart
+assert 'fonts.g' not in html
+open(os.path.join(OUT,'index.html'),'w',encoding='utf-8').write(html)
+for f in sorted(set(re.findall(r'["\'(]([\w-]+\.(?:js|webp))(?:\?v=[0-9a-f]+)?["\')]',html))):
+    src=os.path.join(ROOT,f)
+    if os.path.exists(src):shutil.copy(src,os.path.join(OUT,f))
+shutil.copytree(os.path.join(ROOT,'bgm'),os.path.join(OUT,'bgm'))
+z=os.path.join(ROOT,'yokozuna-meguring.zip')
+with zipfile.ZipFile(z,'w',zipfile.ZIP_DEFLATED) as zz:
+    for dp,dn,fn in os.walk(OUT):
+        for f in sorted(fn):full=os.path.join(dp,f);zz.write(full,os.path.relpath(full,OUT))
+print('built',z,round(os.path.getsize(z)/1e6,1),'MB')

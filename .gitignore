@@ -20,3 +20,6 @@ sumo-rpg/android/local.properties
 *.keystore
 *.jks
 keystore.properties
+sumo-rpg/meguring/
+sumo-rpg/yokozuna-meguring.zip
+sumo-rpg/.font-cache/
