@@ -54,14 +54,19 @@ footer{background:var(--maku);color:#d9cce4;font-size:13.5px;line-height:1.75;pa
 <details><summary>47都道府県の、四股名に使う地名を見る</summary><table><tbody>%ROWS%</tbody></table></details>
 <p class="mut" style="margin-top:20px">最高位や取組の結果は遊びです。実在の力士の四股名と偶然同じになることがあります。日本相撲協会とは関係ありません。</p>
 </main>
-<footer><div class="w"><a href="/?from=shikona">横綱への道</a><a href="/guide">ゲームの遊び方</a><a href="/privacy">プライバシー</a><br>サービス改善のため、ページを開いた、四股名を作った、送るボタンを押した、という記録を、個人がわからない形で集めています。</div></footer>
+<footer><div class="w"><a id="ft" href="/?from=shikona">横綱への道</a><a href="/guide">ゲームの遊び方</a><a href="/privacy">プライバシー</a><br>サービス改善のため、どこから来たか、ページを開いた、四股名を作った、送るボタンを押した、という記録を、個人がわからない形で集めています。</div></footer>
 <script>
 (function(){'use strict';
 var D=/*DATA*/null,P=D.P,S=D.S,W=D.W,R=D.R,T=D.T,$=function(i){return document.getElementById(i)};
 var SITE=/^https?:/.test(location.protocol)?location.origin+location.pathname:'%SITE%shikona/';
+/* ?from=（SNSの投稿などに付けた目印）。最初の値を端末に覚え、このページの記録では shikona_page_値、ゲームへ進むときは 値_shikona として渡す。
+   ゲームへ直接来た人（from=値）と分けて数えられる。長さは、ゲーム側の32字と記録サーバーの40字に収まるよう24字まで */
+var FROM=(function(){var f='';try{var u=new URL(location.href);f=(u.searchParams.get('from')||'').toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,24);if(u.searchParams.has('from')){u.searchParams.delete('from');history.replaceState(history.state,'',u.pathname+u.search+u.hash)}
+f=localStorage.getItem('ykz-sksrc')||f;if(f)localStorage.setItem('ykz-sksrc',f)}catch(e){}return f})();
+var toGame=function(x){return'/?from='+(FROM?FROM+'_shikona':x)};
 /* 利用記録：ゲームの集計と混ざらないよう、端末番号も流入元もこのページ専用。名前と四股名は送らない */
 var LOG=(function(){var on=/(^|\.)yokozuna-sumo\.pages\.dev$/.test(location.hostname),v='';try{v=localStorage.getItem('ykz-skvid')||'';if(!v){v='sk-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,12);localStorage.setItem('ykz-skvid',v)}}catch(e){}
-return function(ev,d){if(on&&v&&navigator.sendBeacon)try{navigator.sendBeacon('https://yokozuna-hit.j2prco.workers.dev/e',new Blob([JSON.stringify({vid:v,src:'shikona_page',ev:ev,detail:d||'',lang:'ja'})],{type:'text/plain'}))}catch(e){}}})();
+return function(ev,d){if(on&&v&&navigator.sendBeacon)try{navigator.sendBeacon('https://yokozuna-hit.j2prco.workers.dev/e',new Blob([JSON.stringify({vid:v,src:'shikona_page'+(FROM?'_'+FROM:''),ev:ev,detail:d||'',lang:'ja'})],{type:'text/plain'}))}catch(e){}}})();
 function hash(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}h^=h>>>15;h=Math.imul(h,2246822507);h^=h>>>13;h=Math.imul(h,3266489909);return(h^h>>>16)>>>0}
 /* c = [出身地, 取り口, 地名, 字, 組み方, 願いの字, 最高位, ひとこと] */
 var MAX=[48,3,2,4,3,6,6,20];
@@ -84,14 +89,14 @@ function play(x,e,after){cur=bout(x,e);$('bout').hidden=false;flag($('bX'),x,40)
  var fast=matchMedia('(prefers-reduced-motion:reduce)').matches;setTimeout(function(){$('vs').classList.add('go');$('call').textContent='はっけよい、のこった！'},fast?0:900);
  setTimeout(function(){var xw=cur.w===x;$('bX').classList.add(xw?'win':'lose');$('bE').classList.add(xw?'lose':'win');$('call').textContent=cur.k[0]+'で\n「'+cur.w.n+'」の勝ち！'+(cur.kin?'金星！':'');if(after)after()},fast?0:2300)}
 if(foe){if(prev){var o=info(prev);$('chT').textContent='「'+foeI.n+'」が次の相手を待っています';$('chal').before($('bout'));$('sub').textContent='取組の結果です。';play(foeI,o)}else $('chT').textContent='「'+foeI.n+'」から挑戦状が届きました';fill('c',foeI);$('chal').hidden=false;if(!prev)$('sub').textContent='あなたの四股名を作って、取組で勝負しましょう。';$('mk').textContent='四股名を作って勝負する'}
-LOG('land','');
+$('ft').href=toGame('shikona');LOG('land','');
 var salt=0,last='';
 $('f').addEventListener('submit',function(ev){ev.preventDefault();var p=$('pf').value;if(p===''){$('fm').textContent='出身地を選んでください。';$('pf').focus();return}$('fm').textContent='';
  var st=+document.querySelector('input[name=st]:checked').value,nm=$('nm').value.normalize('NFKC').trim(),key=nm+'|'+p+'|'+st;if(!nm)key+='|'+Math.random();if(key===last)salt++;else salt=0;last=key;
  var g=function(i,n){return hash(key+'|'+salt+'|'+i)%n},x=g(6,100),c,old=me&&me.n;
  c=[+p,st,g(2,2),g(3,4),g(4,3),g(5,6),x<8?5:x<25?4:x<45?3:x<65?2:x<90?1:0,g(7,20)];if(old===info(c).n)c[3]=(c[3]+1)%4;me=info(c);
  fill('r',me);$('rT').textContent=me.t;$('rM').textContent=me.m;$('res').hidden=false;$('chal').hidden=true;$('msg').textContent='';
- $('line').href=lineUrl(challenge());$('gT').textContent='「'+me.n+'」で、本当に横綱を目指しませんか。';$('go').href='/?from='+(invited?'shikona_f':'shikona');$('game').hidden=false;$('mk').textContent='もう一度診断する';
+ $('line').href=lineUrl(challenge());$('gT').textContent='「'+me.n+'」で、本当に横綱を目指しませんか。';$('go').href=toGame(invited?'shikona_f':'shikona');$('game').hidden=false;$('mk').textContent='もう一度診断する';
  LOG('create','shikona/'+(invited?'friend':'new'));
  if(foe){$('boutBtns').hidden=true;play(foeI,me,function(){$('bLine').href=lineUrl(result());$('boutBtns').hidden=false});$('line').textContent='別の友だちにLINEで挑戦状を送る'}
  $(foe?'bout':'res').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})});
