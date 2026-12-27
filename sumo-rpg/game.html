@@ -468,6 +468,23 @@ body.mashlock label.auto,body.mashlock .fixrow{pointer-events:none;opacity:.5}
 .shots img{width:100%;height:auto;aspect-ratio:6/7;object-fit:cover;border-radius:8px;border:1px solid var(--line);display:block;background:var(--ai2)}
 .shots figcaption{font-size:11.5px;line-height:1.45;color:var(--nezumi)}.shots b{display:block;font-size:13.5px;color:var(--kin)}
 #rCv{max-width:min(240px,26dvh)}
+/* first visit: the title is the dohyo itself with one big button; everything else waits below or stays away */
+.tFirst{display:none}#sTitle.first .tOld,#sTitle.first .logo .sub{display:none}#sTitle.first .tFirst{display:block}
+#sTitle.first .hero{padding-top:44px;gap:7px}#sTitle.first .logo{font-size:clamp(26px,9vw,40px)}:lang(en) #sTitle.first .logo{font-size:clamp(22px,7vw,34px)}
+#sTitle.first .hero p{font-size:15px;font-weight:700}
+#sTitle.first #heroCv{width:min(100%,calc((100dvh - 300px) * 1.212));min-width:230px;aspect-ratio:400/330;border-radius:10px;background:var(--ai2) url(shots/first.webp) center/cover;box-shadow:0 14px 34px rgba(0,0,0,.45)}
+#sTitle.first #quickBtn{font-size:26px;padding:15px 18px;animation:goPulse 1.6s ease-in-out infinite}
+@keyframes goPulse{50%{box-shadow:0 4px 0 #7d5512,0 0 0 5px rgba(255,214,110,.35)}}
+/* the first bout shows only the two names, the ring and one button */
+#sBout.b1 .prof,#sBout.b1 .bbasho,#sBout.b1 .bouthead,#sBout.b1 .binfo,#sBout.b1 .blog,#sBout.b1 .auto{display:none}
+#sBout.b1 #ring{width:min(100%,calc((100dvh - 290px) * 1.212))}#sBout.b1 .primary{font-size:24px}
+#sBout.b1 #tachiBtn,#sBout.b1 .minibtns button{min-height:64px}
+#sBout.easy .rel,#sBout.easy .fixrow,#sBout.easy .strats .mu,#sBout.easy .strats .pw{display:none}
+#sBout.b1 #tachiHint{font-size:15px;font-weight:700;color:var(--kin)}#sBout.b1 .minitxt{font-size:15px}
+#sBout.easy .strats button.rec::after{content:attr(data-rec);position:absolute;bottom:-9px;left:50%;transform:translateX(-50%);background:var(--kin);color:#2a1700;font-size:10px;font-weight:800;border-radius:999px;padding:1px 8px;white-space:nowrap}
+#sBout.easy .strats{margin-bottom:10px}
+#bWin{text-align:center;margin-bottom:10px}#bWin b{display:block;font-family:var(--f-brush);font-weight:400;font-size:34px;line-height:1.2;color:var(--kin)}#bWin span{font-size:14px}
+#editBtn{margin-top:10px}
 .result-big{font-size:clamp(40px,12vw,58px)}
 /* homecoming */
 #kCv{width:100%;aspect-ratio:400/220;display:block;border-radius:10px;box-shadow:0 10px 26px rgba(0,0,0,.4)}
@@ -524,28 +541,33 @@ body.mashlock label.auto,body.mashlock .fixrow{pointer-events:none;opacity:.5}
     <div class="hero">
       <h1 class="logo"><span class="sub">SUMO CAREER RPG</span>横綱への道</h1>
       <canvas id="heroCv" aria-label="国技館の土俵に立つ力士たち"></canvas>
-      <p>序ノ口の新弟子から、稽古と本場所で番付を上げていく。<br>めざすは綱を締めるその日。</p>
+      <p class="tOld">序ノ口の新弟子から、稽古と本場所で番付を上げていく。<br>めざすは綱を締めるその日。</p>
+      <p class="tFirst" id="firstLead">きみは新弟子。相手を土俵の外へ押し出せ！</p>
     </div>
     <p class="label" id="rosterLabel" hidden>部屋の力士</p>
     <div class="roster" id="roster"></div>
     <script>
     // the buttons can be pressed the moment they are on screen: a press made while the game is still loading is remembered and carried out when it is ready
-    window.__known=false;try{window.__known=Object.keys((JSON.parse(localStorage.getItem('sumo-rpg-roster-v1')||'null')||{}).list||{}).length>0;}catch(e){}
+    window.__known=false;window.__first=true;
+    // __first: nobody has ever entered on this device (no rikishi, no retired ones, no win, no card)
+    try{const r=JSON.parse(localStorage.getItem('sumo-rpg-roster-v1')||'null')||{},n=k=>Object.keys(r[k]||{}).length;window.__known=n('list')>0;window.__first=!(n('list')||n('hall')||n('kmBook')||n('cards'));}catch(e){}
+    if(window.__first)document.getElementById('sTitle').classList.add('first');
     document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.booting');if(!b)return;window.__want=b.id;let en=false;try{en=localStorage.getItem('sumo-rpg-lang')==='en';}catch(x){}
       (b.querySelector('span')||b).textContent=en?'Loading…':'準備中…';});
     </script>
-    <button class="primary booting" id="quickBtn"><span id="quickLbl">すぐ遊ぶ</span><small>無料・登録なし。押したらすぐ最初の取組へ</small></button>
+    <button class="primary booting" id="quickBtn"><span id="quickLbl">すぐ遊ぶ</span><small id="quickSub">無料・登録なし。押したらすぐ最初の取組へ</small></button>
     <button class="ghost booting" id="newBtn">名前や顔を選んで入門する</button>
+    <script>if(window.__first){document.getElementById('quickLbl').textContent='はっけよい！';document.getElementById('quickSub').textContent='無料・登録なし。1番 約15秒';document.getElementById('newBtn').textContent='名前や顔を選んで始める';}</script>
     <div class="shots" id="tShots">
       <figure><img src="shots/bout.webp" width="360" height="420" loading="lazy" alt=""><figcaption><b>取組</b>作戦を選び、連打とタイミングで勝つ</figcaption></figure>
       <figure><img src="shots/keiko.webp" width="360" height="420" loading="lazy" alt=""><figcaption><b>稽古</b>体と技をきたえて強くなる</figcaption></figure>
       <figure><img src="shots/banzuke.webp" width="360" height="420" loading="lazy" alt=""><figcaption><b>番付</b>勝ち越して横綱をめざす</figcaption></figure>
     </div>
     <script>if(window.__known){document.getElementById('quickBtn').hidden=true;document.getElementById('tShots').hidden=true;}</script>
-    <p class="muted" id="tLogin" style="font-size:12px;text-align:center;margin:2px 0 0"></p>
-    <div class="row" style="justify-content:space-between"><span class="purse">ご祝儀<b id="tMoney">0</b></span><button class="ghost" id="tGacha" style="width:auto">ご祝儀ガチャ</button></div>
-    <div class="panel"><details class="more"><summary><span class="label">殿堂（引退した力士たち）</span><span class="muted" style="font-size:12px" id="tPrestige"></span></summary><div class="hall" id="tHall" style="margin-top:10px"></div></details></div>
-    <div class="panel"><details class="more"><summary><span class="label">実績（部屋の歴代）</span><span class="muted" style="font-size:12px" id="tAchN"></span></summary><div class="achs" id="tAch" style="margin-top:10px"></div></details></div>
+    <p class="muted tOld" id="tLogin" style="font-size:12px;text-align:center;margin:2px 0 0"></p>
+    <div class="row tOld" style="justify-content:space-between"><span class="purse">ご祝儀<b id="tMoney">0</b></span><button class="ghost" id="tGacha" style="width:auto">ご祝儀ガチャ</button></div>
+    <div class="panel tOld"><details class="more"><summary><span class="label">殿堂（引退した力士たち）</span><span class="muted" style="font-size:12px" id="tPrestige"></span></summary><div class="hall" id="tHall" style="margin-top:10px"></div></details></div>
+    <div class="panel tOld"><details class="more"><summary><span class="label">実績（部屋の歴代）</span><span class="muted" style="font-size:12px" id="tAchN"></span></summary><div class="achs" id="tAch" style="margin-top:10px"></div></details></div>
     <div class="panel"><details class="more" id="xferBox"><summary><span class="label">データの引き継ぎ（機種変更）</span></summary>
       <div class="xfer">
         <p class="muted">保存データはこのブラウザの中だけにあります。別のスマホやブラウザで続きを遊ぶときは、ここで「引き継ぎコード」を作って、新しいほうで読み込んでください。</p>
@@ -557,9 +579,9 @@ body.mashlock label.auto,body.mashlock .fixrow{pointer-events:none;opacity:.5}
         <input type="file" id="xFileIn" accept=".txt,text/plain" hidden>
         <p class="xmsg" id="xMsg" aria-live="polite"></p>
       </div></details></div>
-    <button type="button" class="ghost resetbtn" id="resetBtn">データをすべて消して最初から</button>
+    <button type="button" class="ghost resetbtn tOld" id="resetBtn">データをすべて消して最初から</button>
     <p class="muted" style="font-size:11px;text-align:center;opacity:.8">サービス改善のため、遊び方の記録（どこから来たか・どこまで進んだか）を、個人がわからない形で集めています。名前やセーブデータは送りません。</p>
-    <p class="muted" style="font-size:12.5px;text-align:center">稽古は1場所ごとに5回。幕下以下は7番、十両から上は15番。勝ち越せば番付が上がる。</p>
+    <p class="muted tOld" style="font-size:12.5px;text-align:center">稽古は1場所ごとに5回。幕下以下は7番、十両から上は15番。勝ち越せば番付が上がる。</p>
   </section>
 
   <!-- CREATE -->
@@ -580,7 +602,7 @@ body.mashlock label.auto,body.mashlock .fixrow{pointer-events:none;opacity:.5}
         </div>
       </div>
     </div>
-    <div class="washi" style="display:grid;gap:8px">
+    <div class="washi" id="bodyBox" style="display:grid;gap:8px">
       <p class="label">入門の年齢</p>
       <div class="chips">
         <label><input type="radio" name="age" value="15" id="a15" checked><span class="k">15歳</span><b>中学卒業</b></label>
@@ -708,8 +730,8 @@ body.mashlock label.auto,body.mashlock .fixrow{pointer-events:none;opacity:.5}
     </div>
     <canvas id="ring" aria-label="土俵"></canvas>
     <div id="bPick">
-      <p class="hint" id="pickTip" hidden>まずは「有利」と出ている作戦を選んでみよう</p>
-      <p class="hint" style="margin-bottom:8px">押しは四つに、四つは技に、技は押しに強い</p>
+      <p class="hint" id="pickTip" hidden>作戦を選ぼう。金色の枠が、この相手へのおすすめ</p>
+      <p class="hint rel" style="margin-bottom:8px">押しは四つに、四つは技に、技は押しに強い</p>
       <div class="strats">
         <button data-s="oshi"><i class="mu"></i><span class="k">押</span><b>押し<em class="pw"></em></b><span>押し・体重</span></button>
         <button data-s="yotsu"><i class="mu"></i><span class="k">四</span><b>四つ<em class="pw"></em></b><span>力・体重</span></button>
@@ -719,10 +741,10 @@ body.mashlock label.auto,body.mashlock .fixrow{pointer-events:none;opacity:.5}
     </div>
     <div id="bTachi" hidden>
       <button class="primary" id="tachiBtn">立つ！</button>
-      <p class="hint" style="margin-top:8px">白い輪が金の輪に重なった瞬間に立つ。早すぎると「待った」</p>
+      <p class="hint" id="tachiHint" style="margin-top:8px">白い輪が金の輪に重なった瞬間に立つ。早すぎると「待った」</p>
     </div>
     <div id="bMini" hidden><p class="minitxt" id="miniTxt"></p><div class="minibtns" id="miniBtns"></div></div>
-    <div id="bNext" hidden><button class="primary" id="nextBtn">次の一番へ</button></div>
+    <div id="bNext" hidden><div id="bWin" hidden><b></b><span></span></div><button class="primary" id="nextBtn">次の一番へ</button><button type="button" class="ghost" id="editBtn" hidden>名前と顔を変える</button></div>
     <div class="blog" id="bLog"></div>
     <label class="auto"><input type="checkbox" id="autoChk">残りの取組をおまかせで取る</label>
   </section>
@@ -777,6 +799,21 @@ if(window.CanvasRenderingContext2D&&!CanvasRenderingContext2D.prototype.roundRec
   // script errors go to the usage log too (each message once, at most 3 per visit), so breakage on players' phones is seen
   const seen=new Set();addEventListener('error',e=>{try{const m=String(e.message||'error').replace(/^Uncaught /,'').slice(0,44)+' @'+(e.lineno||0);if(!on||!navigator.sendBeacon||seen.has(m)||seen.size>=3)return;seen.add(m);
     navigator.sendBeacon('https://yokozuna-hit.j2prco.workers.dev/e',new Blob([JSON.stringify({vid,src:s0,ev:'err',detail:m,lang})],{type:'text/plain'}));}catch(x){}});
+  /* first visit only, until the first basho ends: how long the visitor stayed, where they pressed and how far they got.
+     Sent as event 'load' with a detail that begins 最初｜, because the live Worker accepts only event names it knows.
+     It runs before the game itself, so people who leave while it loads are seen too. at(): the scene they are on; step(): a point reached, once */
+  const F=window.__F={on:!!window.__first,scene:'最初の画面',skip:false,at(x){this.scene=x;},step(x){if(!this.on||done.has(x))return;done.add(x);send('進んだ '+x+' '+secs()+'秒');}};
+  const done=new Set();let base=performance.now(),acc=0,gone=document.visibilityState==='hidden',leaves=0,taps=0,deep=0,px=0,py=0;if(gone)base=0;
+  const send=d=>{if(on&&navigator.sendBeacon)navigator.sendBeacon('https://yokozuna-hit.j2prco.workers.dev/e',new Blob([JSON.stringify({vid,src:s0,ev:'load',detail:'最初｜'+d,lang})],{type:'text/plain'}));};
+  const secs=()=>Math.round((acc+(gone?0:performance.now()-base))/1000);
+  const leave=()=>{if(gone)return;acc+=performance.now()-base;gone=true;if(!F.on||F.skip||leaves>=3)return;leaves++;send('離れた '+secs()+'秒｜'+F.scene+'｜下へ'+deep+'%');};
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')leave();else if(gone){gone=false;base=performance.now();}});
+  addEventListener('pagehide',leave);addEventListener('pageshow',()=>{if(gone&&document.visibilityState==='visible'){gone=false;base=performance.now();}});
+  addEventListener('scroll',()=>{const h=document.documentElement.scrollHeight-innerHeight;if(F.scene==='最初の画面'&&h>0)deep=Math.max(deep,Math.min(100,Math.round(scrollY/h*100)));},{passive:true});
+  const SPOT=[['#quickBtn','はっけよい'],['#newBtn','名前と顔'],['#heroCv','土俵の絵'],['#sndBtn','音'],['#langBtn','言語'],['#tShots','説明の絵'],['#xferBox','引き継ぎ']];
+  document.addEventListener('pointerdown',e=>{px=e.clientX;py=e.clientY;},{capture:true,passive:true});
+  document.addEventListener('pointerup',e=>{if(!F.on||F.scene!=='最初の画面'||Math.hypot(e.clientX-px,e.clientY-py)>12)return;const t=e.target.closest?e.target:null,m=t&&SPOT.find(x=>t.closest(x[0]));
+    if(m&&m[0]==='#langBtn')F.skip=true;if(taps++<8)send('押した '+(m?m[1]:'その他')+' '+secs()+'秒');},{capture:true,passive:true});
   if(lang==='en')document.write('<script src="en.js"><\/script><script src="en2.js"><\/script>');}catch(e){}})();
 </script>
 <script src="faces.js"></script>
@@ -1758,6 +1795,31 @@ function refreshTitleFaces(){
   if(cur!=='sTitle')return;if(!castArtReady()){if(titleWait++<480)setTimeout(refreshTitleFaces,250);return;}titleWait=0;
   document.querySelectorAll('#roster img[data-rk]').forEach(im=>{const s=roster.list[im.dataset.rk];if(s)try{im.src=portrait(listFace(s),'normal',s.pos>=JURYO,160).toDataURL();}catch(e){}});
   document.querySelectorAll('img[data-hall]').forEach(im=>{const h=roster.hall[+im.dataset.hall];if(h)try{im.src=portrait(h.face,'normal',h.oicho,96).toDataURL();}catch(e){}});}
+/* first visit: nobody has ever entered on this device. The title then shows the first bout itself (demo): the same two rikishi
+   the player meets the moment はっけよい！ is pressed. It is drawn with the real bout renderer, by lending it these stand-ins. */
+let demo=null;
+const FV=window.__F||{on:false,at(){},step(){}};
+const isFirst=()=>!(Object.keys(roster.list).length||roster.hall.length||Object.keys(roster.kmBook||{}).length||Object.keys(roster.cards||{}).length);
+function makeDemo(){const ids=entryIds();if(ids.length<2)return null;const me=aiFace(ids[0]),op=aiFace(ids[2]||ids[1]);let on;const name=pick(NAMES);do{on=pick(OP_A)+pick(OP_B);}while(on===name);
+  wantArt(ids[0],op.img);const lv=levelOf(0)*.8;
+  return{st:{name,face:me,kg:START.oshi.kg,pos:0,b:0,height:profileSeed('oshi').height,maezumo:true},
+    B:{opp:{name:on,age:16,pos:0,mae:true,style:'yotsu',stats:{oshi:lv,chikara:lv,waza:lv,hayasa:lv},kg:104,height:182,face:op,mawashi:'#26262e',zan:true}},fx:[],cam:{z:1,fx:0,shake:0},gyX:null,anim:null,ok:false};}
+const DEMO_LOOP=[['intro',1.3],['ready',1.1],['clash',4.4]];
+function drawDemo(t,dt){const D=demo;const keep=[st,B,ring,anim,fx,cam,gyX];
+  st=D.st;B=D.B;ring=hero;fx=D.fx;cam=D.cam;gyX=D.gyX;
+  try{ // the poster (a picture of this same bout) stays until the art of both has arrived
+    if(!D.ok){D.ok=[[st.kg,st.face,st.height,0],[B.opp.kg,B.opp.face,B.opp.height,0]].every(([kg,f,h,b])=>{const L=lookFor(kg,0,f,undefined,h,'bout',b);return L.poses&&L.poses.every(okImg);});if(!D.ok)return;}
+    if(REDUCED)D.anim={phase:'ready',t:0};
+    else{D.p=(D.p||0)+dt;let p=D.p%6.8,i=0;while(p>=DEMO_LOOP[i][1])p-=DEMO_LOOP[i++][1];const ph=DEMO_LOOP[i][0];
+      if(!D.anim||D.anim.k!==ph){D.anim=ph==='clash'?{phase:'clash',k:ph,t:0,win:true,km:Tj('押し出し'),ws:'oshi',kind:'out',why:'',TL:TL.out,dw:1,c0:.02}:{phase:ph,k:ph,t:0};if(ph==='intro'){D.cam.z=1;D.gyX=gyX=null;}}
+      D.anim.t=p;}
+    anim=D.anim;drawBout(t,dt);
+    if(anim.phase!=='clash')drawTags(ring);
+  }finally{D.gyX=gyX;D.fx=fx;[st,B,ring,anim,fx,cam,gyX]=keep;}}
+/* which one is you: small tags over the two rikishi before the first charge */
+function drawTags({g,W,H}){for(const[x,s,c,f]of[[W*.27,Tj('あなた'),'#e2b04a','#2a1700'],[W*.73,Tj('相手'),'#26305e','#fff']]){g.font='700 '+Math.round(H*.05)+'px "Zen Kaku Gothic New",sans-serif';g.textAlign='center';
+    const w=g.measureText(s).width+H*.05,y=H*.36;g.fillStyle=c;g.beginPath();g.roundRect(x-w/2,y-H*.04,w,H*.075,H*.037);g.fill();g.beginPath();g.moveTo(x-H*.02,y+H*.03);g.lineTo(x+H*.02,y+H*.03);g.lineTo(x,y+H*.06);g.fill();g.fillStyle=f;g.fillText(s,x,y+H*.014);}}
+const heroCanvas=()=>makeCanvas($('heroCv'),demo?330/400:2/3);
 function renderTitle(){
   setTimeout(refreshTitleFaces,0);loadRoster();sndUI();const box=$('roster');box.innerHTML='';
   const ids=Object.keys(roster.list).sort((a,b)=>(roster.list[b].touched||0)-(roster.list[a].touched||0));
@@ -1783,9 +1845,10 @@ function renderTitle(){
   for(const h of roster.hall.slice().reverse()){const row=document.createElement('div');row.className='h';const im=document.createElement('img');im.alt='';im.dataset.hall=roster.hall.indexOf(h);try{im.src=portrait(h.face,'normal',h.oicho,96).toDataURL();}catch(e){}
     const a=document.createElement('div');a.innerHTML='<div class="hn"></div><div class="muted"></div>';a.children[0].textContent=h.name;a.children[1].append(badgeLabel(h.best),h.w+Tj('勝')+h.l+Tj('敗・')+h.years+Tj('年')+(h.path?Tj('・')+h.path:''));
     const y=document.createElement('div');y.style.cssText='color:var(--kin);font-weight:700;text-align:right';y.textContent=h.makuYusho?Tj('幕内優勝')+h.makuYusho+Tj('回'):'';row.append(im,a,y);hb.append(row);}
-  $('newBtn').textContent=ids.length?Tj('新しい力士を入門させる'):Tj('名前や顔を選んで入門する');$('quickLbl').textContent=Tj('すぐ遊ぶ');$('newBtn').className='ghost';$('quickBtn').className='primary';$('quickBtn').hidden=!!ids.length;$('tShots').hidden=!!(ids.length||roster.hall.length);
+  $('newBtn').textContent=ids.length?Tj('新しい力士を入門させる'):Tj('名前や顔を選んで入門する');{const F=isFirst();demo=F?demo||makeDemo():null;$('sTitle').classList.toggle('first',!!demo);$('quickLbl').textContent=demo?Tj('はっけよい！'):Tj('すぐ遊ぶ');$('quickSub').textContent=demo?Tj('無料・登録なし。1番 約15秒'):Tj('無料・登録なし。押したらすぐ最初の取組へ');
+    if(demo){$('newBtn').textContent=Tj('名前や顔を選んで始める');$('firstLead').textContent=Tj('きみは新弟子。相手を土俵の外へ押し出せ！');FV.at('最初の画面');}}$('newBtn').className='ghost';$('quickBtn').className='primary';$('quickBtn').hidden=!!ids.length;$('tShots').hidden=!!(ids.length||roster.hall.length);
   {const d=roster.loginDays||0,shops=roster.shops||0,nx=((d+1)%7===0?500:100)+50*shops;$('tLogin').textContent=d?Tj('ログイン')+d+Tj('日目。明日のログインボーナスは ご祝儀 +')+nx+((d+1)%7===0?Tj('（7日目の大入り！）'):''):'';}
-  show('sTitle');hero=makeCanvas($('heroCv'),2/3);
+  show('sTitle');hero=heroCanvas();
 }
 /* title: a commemorative group photo of the cast in their kesho-mawashi */
 /* title key visual: night Kokugikan, spotlight on the dohyo; one featured rikishi
@@ -1861,7 +1924,15 @@ function buildAiPick(){const box=$('aiPick');box.innerHTML='';
 function setFaceMode(m){faceMode=m;$('modeAi').classList.toggle('on',m==='ai');$('modeParts').classList.toggle('on',m==='parts');$('aiPick').hidden=m!=='ai';$('faceOpts').hidden=m!=='parts';
   if(m==='ai'&&!draftFace.img)draftFace=randAiFace();if(m==='parts'&&draftFace.img){delete draftFace.img;}buildAiPick();buildFaceOpts();facePop=1;}
 function fillHomes(){const h=$('homeIn');if(h.options.length)return;for(const p of PREFS){const o=document.createElement('option');o.value=p;o.textContent=p+Tj('出身');h.append(o);}}
-function openCreate(quick){if(!quick)LOG('create','open');creating=true;fillHomes();$('homeIn').value=pick(PREFS);const a15=$('a15');if(a15)a15.checked=true;const to=$('tOshi');if(to)to.checked=true;setTimeout(descs,0);$('nameIn').value=pick(NAMES);draftFace=entryIds().length?aiFace(entryIds()[0]):randFace();faceMode=draftFace.img?'ai':'parts';setFaceMode(faceMode);{const H=roster.heir,hn=$('heirNote');hn.hidden=!H;if(H){hn.textContent=Tj('二代目として入門　父：')+H.name+Tj('（最高位 ')+H.bestName+'）'+(H.mom?Tj('・母：')+firstName(H.mom):'');$('nameIn').value=H.name[0]+pick(OP_B).slice(-1);$('homeIn').value=H.home||$('homeIn').value;}
+let editing=false;
+function createMode(edit){editing=edit;$('bodyBox').hidden=edit;$('enterBtn').textContent=edit?Tj('これで決まり'):Tj('入門する');}
+/* after the first win: change the name, hometown and face of the rikishi who entered with one press, then go on to the next bout */
+function openEdit(){createMode(true);fillHomes();$('heirNote').hidden=true;$('homeIn').value=st.home;$('nameIn').value=st.name;draftFace=Object.assign({},st.face);faceMode=draftFace.img?'ai':'parts';setFaceMode(faceMode);FV.at('名前と顔');show('sCreate');facePrev=makeCanvas($('facePrev'),1);}
+function closeEdit(save){createMode(false);facePrev=null;
+  if(save){st.name=($('nameIn').value||'').trim()||st.name;st.home=$('homeIn').value||st.home;st.face=Object.assign({},draftFace);wantArt(st.face.img);
+    if(st.rival&&st.rival.face&&st.rival.face.img===st.face.img)st.rival.face=oppFace();persist();}
+  show('sBout');if(save)nextBout();else FV.at('1番目の結果');}
+function openCreate(quick){createMode(false);if(!quick)LOG('create','open');if(!quick)FV.at('入門画面');creating=true;fillHomes();$('homeIn').value=pick(PREFS);const a15=$('a15');if(a15)a15.checked=true;const to=$('tOshi');if(to)to.checked=true;setTimeout(descs,0);$('nameIn').value=pick(NAMES);draftFace=entryIds().length?aiFace(entryIds()[0]):randFace();faceMode=draftFace.img?'ai':'parts';setFaceMode(faceMode);{const H=roster.heir,hn=$('heirNote');hn.hidden=!H;if(H){hn.textContent=Tj('二代目として入門　父：')+H.name+Tj('（最高位 ')+H.bestName+'）'+(H.mom?Tj('・母：')+firstName(H.mom):'');$('nameIn').value=H.name[0]+pick(OP_B).slice(-1);$('homeIn').value=H.home||$('homeIn').value;}
   // a son (not yet made heir) or a younger brother starts from the family's hometown; the player may still change it
   if(!H&&roster.sonOf&&roster.sonHome)$('homeIn').value=roster.sonHome;if(roster.siblingOf&&roster.siblingHome)$('homeIn').value=roster.siblingHome;}show('sCreate');facePrev=makeCanvas($('facePrev'),1);}
 function buildFaceOpts(){
@@ -1889,6 +1960,7 @@ function enter(quick){creating=false;
   st={id:'r'+Date.now().toString(36)+Math.floor(Math.random()*1e4),name,type,stats:{oshi:s0.oshi+AB.b,chikara:s0.chikara+AB.b,waza:s0.waza+AB.b,hayasa:s0.hayasa+AB.b},kg:s0.kg+AB.kg,fat:10,inj:0,pos:AB.pos,b:0,used:0,
       hist:[],yusho:0,makuYusho:0,kadoban:false,log:[],basho:null,deck:[],face:Object.assign({},draftFace),...profileSeed(type),age0:age,v2:1,v3:1,pBonus:prestigeBonus()};
   st.best=st.pos;st.home=$('homeIn').value||st.home;st.rival=makeRival(st);st.rival.face=oppFace();st.rival.home=pick(PREFS);
+  if(isFirst())st.easy=true; // the first basho is played with single presses (no mashing)
   rollPotential(st);
   LOG('start',age+'歳/'+type+'/'+(st.home||''));
   // grew up wrestling Mongolian bokh: technique starts at C
@@ -2239,6 +2311,10 @@ function power(s,kg,strat,fat,inj){
   let v=strat==='oshi'?s.oshi+s.chikara*.3+wf:strat==='yotsu'?s.chikara+s.waza*.3+wf:s.waza+sp*.5+wf*.3;
   v+=sp*.2;v-=Math.max(0,fat-60)*.25;if(inj)v-=5*inj;return v;
 }
+/* a newcomer's first basho (st.easy): one press at the right moment instead of mashing. Bout 1 has no tactics and cannot be lost;
+   the rings keep coming until the player presses, so there is no hurry */
+let firstOpp=null;
+const easyB=()=>!!(st&&st.easy&&st.b===0&&B),bout1=()=>easyB()&&!autoMode&&B.day===0;
 function startBasho(){
   const r=st.maezumo?{div:Tj('前相撲'),name:Tj('前相撲'),bouts:3}:rank(st.pos);
   if(!st.basho)st.basho={n:r.bouts,day:0,w:0,l:0,marks:'',used:[]};
@@ -2279,15 +2355,15 @@ function renderBLog(){const el=$('bLog');el.innerHTML='';for(const r of (B.rec||
 function stratScores(){const o=B.opp,res={};for(const k of ['oshi','yotsu','waza']){const pw=power(st.stats,st.kg,k,st.fat,st.inj),mu=BEATS[k]===o.style?1:BEATS[o.style]===k?-1:0;res[k]={pw,mu,score:pw+mu*7*.65};}return res;}
 function renderStrats(){const S=stratScores(),best=Math.max(...Object.values(S).map(x=>x.pw)),top=Object.keys(S).sort((a,b)=>S[b].score-S[a].score)[0];
   document.querySelectorAll('.strats button').forEach(b=>{const k=b.dataset.s,x=S[k],mu=b.querySelector('.mu');mu.className='mu '+(x.mu>0?'adv':x.mu<0?'dis':'even');mu.textContent=x.mu>0?Tj('有利'):x.mu<0?Tj('不利'):Tj('互角');
-    b.querySelector('.pw').textContent='★'.repeat(x.pw>=best-1?3:x.pw>=best-4?2:1);b.classList.toggle('rec',k===top);});}
+    b.querySelector('.pw').textContent='★'.repeat(x.pw>=best-1?3:x.pw>=best-4?2:1);b.classList.toggle('rec',k===top);b.dataset.rec=Tj('おすすめ');});}
 function dayLabel(){if(B.n===3)return Tj('前相撲 ')+KAN[B.day]+Tj('番');return B.n===15?(B.day===0?Tj('初日'):B.day===14?Tj('千秋楽'):KAN[B.day]+Tj('日目')):KAN[B.day]+Tj('番相撲');}
 const counterOf=s=>Object.keys(BEATS).find(k=>BEATS[k]===s);
 function nextBout(){if(!autoMode)SND.play('hyoshigi');
   if(B.withdraw&&B.day<B.n){const rest=B.n-B.day;B.kyu=(B.kyu||0)+rest;B.l+=rest;B.marks+=Tj('や').repeat(rest);B.day=B.n;toast(Tj('ケガのため途中休場'));}
   if(B.day>=B.n){endBasho();return;}
   const rvTop=st.rival&&st.pos>=OZEKI&&(st.rival.pos||0)>=OZEKI,rvDay=rivalDay();
-  B.opp=(st.rival&&B.day===rvDay&&!st.maezumo&&rivalSameDiv())?rivalOpp():genOpp(st.pos,B.used);
-  if(B.opp.rival&&rvTop&&st.pos>=YOKO&&st.rival.pos>=YOKO){B.kessen=B.w>=B.n-3;toast(B.kessen?Tj('千秋楽 結びの一番、横綱決戦！ 勝ったほうが優勝だ'):Tj('千秋楽 結びの一番、東西横綱の対決'));}B.used.push(B.opp.name);renderProfile();$('pickTip').hidden=!(st.quick&&st.b===0);wantArt(B.opp.face&&B.opp.face.img);
+  const b1=bout1();B.opp=b1&&firstOpp?firstOpp:(st.rival&&B.day===rvDay&&!st.maezumo&&rivalSameDiv())?rivalOpp():genOpp(st.pos,B.used);
+  if(B.opp.rival&&rvTop&&st.pos>=YOKO&&st.rival.pos>=YOKO){B.kessen=B.w>=B.n-3;toast(B.kessen?Tj('千秋楽 結びの一番、横綱決戦！ 勝ったほうが優勝だ'):Tj('千秋楽 結びの一番、東西横綱の対決'));}B.used.push(B.opp.name);renderProfile();$('pickTip').hidden=!((st.quick||st.easy)&&st.b===0);firstOpp=null;wantArt(B.opp.face&&B.opp.face.img);
   {const bb=$('bBasho');bb.textContent=yearOf(st)+Tj('年目 ')+BASHO[st.b%6];const sm=document.createElement('small');sm.textContent=MONTH[st.b%6]+Tj('月・')+VENUE[st.b%6]+(st.maezumo?Tj('・前相撲'):'');bb.append(sm);}
   $('bDay').textContent=dayLabel();
   setHoshi();setBoutInfo();renderBLog();renderStrats();
@@ -2295,22 +2371,26 @@ function nextBout(){if(!autoMode)SND.play('hyoshigi');
   $('bOp').textContent=B.opp.name;{const e=$('bOpRank');e.innerHTML='';if(B.opp.mae)e.append(divBadge(0,true),Tj('新弟子'));else e.append(divBadge(B.opp.pos),side(B.opp.pos)+' '+rankRest(B.opp.pos));}$('bOpSt').textContent=(B.opp.rival?Tj('宿敵（')+(st.rival.w||0)+Tj('勝')+(st.rival.l||0)+Tj('敗）・'):'')+STYLE[B.opp.style]+Tj('・')+B.opp.age+Tj('歳・')+B.opp.height+Tj('cm・')+B.opp.kg+'kg';
   $('bOp').parentElement.classList.toggle('rival',!!B.opp.rival);$('bMySt').textContent=st.height+Tj('cm・')+Math.round(st.kg)+'kg';
   anim={phase:'intro',t:0,salted:false};fx=[];cam={z:1,fx:0,shake:0};gyX=null;
-  $('bPick').hidden=false;$('bTachi').hidden=true;$('bNext').hidden=true;$('bMini').hidden=true;$('nextBtn').classList.remove('wait');if(B.mashed&&Date.now()-B.mashed<6000)lockBtns([...document.querySelectorAll('.strats button')],600);B.mashed=0;
-  if(autoMode)setTimeout(()=>{if(anim&&(anim.phase==='ready'||anim.phase==='intro'))choose(Math.random()<.55?counterOf(B.opp.style):pick(['oshi','yotsu','waza']));},250);
+  $('bWin').hidden=$('editBtn').hidden=true;$('sBout').classList.toggle('easy',easyB());if($('sBout').classList.contains('b1')!==b1){$('sBout').classList.toggle('b1',b1);ring=makeCanvas($('ring'),330/400);faceCv=makeCanvas($('bFace'),1);}
+  $('tachiHint').textContent=easyB()?Tj('白い輪が、金の輪に重なったら押す'):Tj('白い輪が金の輪に重なった瞬間に立つ。早すぎると「待った」');if(easyB())FV.at((B.day+1)+'番目の取組');
+  $('bPick').hidden=b1;$('bTachi').hidden=true;$('bNext').hidden=true;$('bMini').hidden=true;$('nextBtn').classList.remove('wait');if(B.mashed&&Date.now()-B.mashed<6000)lockBtns([...document.querySelectorAll('.strats button')],600);B.mashed=0;
+  if(b1){B.strat='oshi';$('bTachi').hidden=false;anim={phase:'tachi',t:0,speed:.42,matta:0,easy:true};FV.step('立ち合い');}
+  else if(autoMode)setTimeout(()=>{if(anim&&(anim.phase==='ready'||anim.phase==='intro'))choose(Math.random()<.55?counterOf(B.opp.style):pick(['oshi','yotsu','waza']));},250);
   else if(roster.autoStrat){const S=stratScores(),k=Object.keys(S).sort((a,b)=>S[b].score-S[a].score)[0];setTimeout(()=>{if(anim&&(anim.phase==='ready'||anim.phase==='intro')&&!autoMode)choose(k);},350);}
 }
 function choose(s){
   if(!anim||(anim.phase!=='ready'&&anim.phase!=='intro'))return;B.strat=s;$('bPick').hidden=true;
   if(anim.phase==='intro'){anim.pending=true;return;}
   if(autoMode){resolve('normal');return;}
-  $('bTachi').hidden=false;anim={phase:'tachi',t:0,speed:(rnd(.75,1)+(st.pos>=KOMU?[58,61,64,68][Math.min(3,st.pos-KOMU)]:levelOf(st.pos))/140)*(st.maezumo||st.pos<DSTART[3]?.62:1)*(st.b<3?.85:1),matta:0};
+  $('bTachi').hidden=false;anim={phase:'tachi',t:0,speed:(rnd(.75,1)+(st.pos>=KOMU?[58,61,64,68][Math.min(3,st.pos-KOMU)]:levelOf(st.pos))/140)*(st.maezumo||st.pos<DSTART[3]?.62:1)*(st.b<3?.85:1),matta:0,easy:easyB()};
 }
 function tachi(){
   if(!anim||anim.phase!=='tachi')return;
   const r=1-anim.t*anim.speed,d=r-.32;
+  if(d>.2&&anim.easy){anim.msg=Tj('まだ！');anim.msgT=.5;return;} // an early press costs nothing: the ring keeps closing in
   if(d>.2&&anim.matta<2){anim.matta++;anim.t=0;anim.msg=Tj('待った');anim.msgT=.9;return;}
-  const q=Math.abs(d)<=.045?'sharp':Math.abs(d)<=.12?'normal':'late';
-  $('bTachi').hidden=true;if(roster.mini!==false)startMini(q);else resolve(q);
+  const q=Math.abs(d)<=(anim.easy?.07:.045)?'sharp':Math.abs(d)<=.12||bout1()?'normal':'late';
+  $('bTachi').hidden=true;if(roster.mini!==false||bout1())startMini(q);else resolve(q);
 }
 /* ---------- bout mini games ----------
    oshi: mash to thrust; yotsu: stop the moving needle in the zone to drive forward;
@@ -2326,15 +2406,20 @@ function startMini(q){const g=B.strat,d=miniDiff(),M={phase:'mini',t:0,q,g,TL:TL
   if(g==='oshi')Object.assign(M,{dur:3,taps:0,need:Math.round(16+d*4)});
   if(g==='yotsu')Object.assign(M,{dur:4.2,tries:3,hits:0,zone:.2-d*.05,speed:1.1+d*.25+Math.random()*.2});
   if(g==='waza')Object.assign(M,{round:0,rounds:3,pts:0,cue:null,wait:rnd(.5,1.1),win:.85-d*.15});
+  if(easyB())Object.assign(M,{g:'one',one:0,speed:bout1()?.5:.62});
   anim=M;miniUI();}
-function startEdge(q,mini,gap){anim={phase:'edge',t:0,q,mini,g:'edge',TL:TL.out,dw:-1,c0:0,ws:B.opp.style,kind:'out',dur:1.8,taps:0,need:Math.round(clamp(12-gap*.35,8,18))};miniUI();}
+function startEdge(q,mini,gap){if(easyB()){anim={phase:'edge',t:0,q,mini,g:'one',one:0,speed:.8,loops:2,TL:TL.out,dw:-1,c0:0,ws:B.opp.style,kind:'out'};miniUI();return;}
+  anim={phase:'edge',t:0,q,mini,g:'edge',TL:TL.out,dw:-1,c0:0,ws:B.opp.style,kind:'out',dur:1.8,taps:0,need:Math.round(clamp(12-gap*.35,8,18))};miniUI();}
 function miniUI(){const a=anim,box=$('miniBtns'),tx=$('miniTxt');box.innerHTML='';box.className='minibtns';$('bMini').hidden=false;
   const btn=(label,cls,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;if(cls)b.className=cls;b.addEventListener('pointerdown',e=>{e.preventDefault();fn();});box.append(b);};
   if(a.g==='oshi'){tx.textContent=Tj('突っ張り！ 3秒間ひたすら連打！');btn(Tj('突っ張る！'),'',()=>miniInput('tap'));}
   if(a.g==='yotsu'){tx.textContent=Tj('針が緑に来たら「寄る！」（3回）');btn(Tj('寄る！'),'',()=>miniInput('tap'));}
   if(a.g==='waza'){tx.textContent=Tj('矢印が出たら、同じ向きを押していなす（3回）');box.classList.add('two');btn(Tj('◀ いなす'),'dir',()=>miniInput('L'));btn(Tj('いなす ▶'),'dir',()=>miniInput('R'));}
+  if(a.g==='one'){const W=a.phase==='edge'?[Tj('土俵際！ 輪が重なったら押して残せ！'),Tj('残せ！！')]:[Tj('もう一度！ 輪が重なったら決めろ！'),{oshi:Tj('押し出せ！'),yotsu:Tj('寄り切れ！'),waza:Tj('いなせ！')}[a.ws]];tx.textContent=W[0];btn(W[1],'',()=>miniInput('tap'));}
   if(a.g==='edge'){tx.textContent=Tj('土俵際！ 連打で残せ！');btn(Tj('残せ！！'),'',()=>miniInput('tap'));}}
 function miniInput(k){const a=anim;if(!a||(a.phase!=='mini'&&a.phase!=='edge'))return;
+  if(a.g==='one'){if(a.endAt)return;const d=1-a.one*a.speed-.32,e=Math.abs(d);if(d>.2){a.msg=Tj('まだ！');a.msgT=.5;return;}
+    a.score=e<=.07?1:e<=.14?.8:.45;a.flash={ok:a.score>.5||bout1(),t:.35};a.pop=.12;a.endAt=a.t+.3;SND.play('act',a.score>.5?'teppo':'suri');return;}
   if(a.g==='oshi'||a.g==='edge'){a.taps++;a.pop=.12;SND.play('act',a.g==='edge'?'teppo':'shiko');return;}
   if(a.g==='yotsu'){if(a.tries<=0)return;a.tries--;const x=.5+.5*Math.sin(a.t*a.speed*3.2),dd=Math.abs(x-.5);const hit=dd<=a.zone/2;
     a.hits+=hit?(dd<a.zone/6?1.25:1):0;a.flash={ok:hit,t:.4};SND.play('act',hit?'moushi':'suri');if(a.tries<=0)a.endAt=a.t+.35;return;}
@@ -2347,8 +2432,9 @@ function updateMini(a,dt){a.t+=dt;if(a.pop)a.pop=Math.max(0,a.pop-dt);if(a.flash
   if(a.g==='waza'){if(a.round<a.rounds){if(!a.cue||a.cue.done){if(a.t>=(a.next||a.wait)){if(a.cue)a.round++;if(a.round<a.rounds){a.cue={dir:Math.random()<.5?'L':'R',t:a.t};SND.play('hyoshigi');}}}
       else if(a.t-a.cue.t>a.win){a.cue.done=true;a.flash={ok:false,t:.4};a.next=a.t+rnd(.45,.9);}}
     else done=true;a.score=clamp(a.pts/a.rounds,0,1);a.c0=(a.score-.4)*.08;}
+  if(a.g==='one'){if(a.endAt){if(a.t>=a.endAt)done=true;}else{a.one+=dt;if(1-a.one*a.speed<-.02){a.one=0;if(a.loops&&--a.loops<=0){a.score=0;done=true;}}}a.c0=a.phase==='edge'?-.03:.02;}
   if(a.g==='edge'){a.score=clamp(a.taps/a.need,0,1);a.c0=-.05+(a.score)*.05;if(a.t>=a.dur)done=true;}
-  if(done){$('bMini').hidden=true;B.mashed=Date.now();$('bNext').hidden=false;$('nextBtn').textContent=Tj('取組中…');$('nextBtn').disabled=true;$('nextBtn').classList.add('locked','wait');document.body.classList.add('mashlock');if(a.g==='edge'){const ok=a.taps>=a.need;resolve(a.q,a.mini,ok?'win':'lose');}else resolve(a.q,a.score);}}
+  if(done){$('bMini').hidden=true;B.mashed=Date.now();$('bNext').hidden=false;$('nextBtn').textContent=Tj('取組中…');$('nextBtn').disabled=true;$('nextBtn').classList.add('locked','wait');document.body.classList.add('mashlock');if(a.phase==='edge'){const ok=a.g==='one'?a.score>.5:a.taps>=a.need;resolve(a.q,a.mini,ok?'win':'lose');}else if(bout1()){FV.step('押し出し');resolve(a.q,Math.max(.8,a.score),'first');}else resolve(a.q,a.score);}}
 function drawMini(g,W,H,t,a,text){
   const bx=W*.18,bw=W*.64,by=H*.1,bh=H*.045;
   const bar=(fill,col)=>{g.fillStyle='rgba(0,0,0,.45)';g.fillRect(bx-3,by-3,bw+6,bh+6);g.fillStyle=col;g.fillRect(bx,by,bw*clamp(fill,0,1),bh);g.strokeStyle='#f3eee2';g.lineWidth=1.5;g.strokeRect(bx,by,bw,bh);};
@@ -2361,6 +2447,7 @@ function drawMini(g,W,H,t,a,text){
   if(a.g==='waza'){if(a.cue&&!a.cue.done){const L=a.cue.dir==='L',k=1-(a.t-a.cue.t)/a.win;g.save();g.translate(W/2,H*.2);g.scale(L?-1:1,1);g.fillStyle='rgba(255,224,138,'+(.5+.5*k)+')';
       g.beginPath();g.moveTo(-W*.08,-H*.04);g.lineTo(W*.02,-H*.04);g.lineTo(W*.02,-H*.08);g.lineTo(W*.1,0);g.lineTo(W*.02,H*.08);g.lineTo(W*.02,H*.04);g.lineTo(-W*.08,H*.04);g.closePath();g.fill();g.restore();}
     for(let i=0;i<a.rounds;i++){g.fillStyle=i<a.round?'#e2b04a':'rgba(255,255,255,.3)';g.beginPath();g.arc(W/2-20+i*20,H*.32,5,0,6.283);g.fill();}}
+  if(a.g==='one'&&!a.endAt)timingRing(g,W,H,Math.max(0,1-a.one*a.speed));
   if(a.flash&&a.flash.t>0)text(a.flash.early?Tj('早い！'):a.flash.ok?Tj('よし！'):Tj('ミス'),H*.4,H*.08,a.flash.ok?'#ffe08a':'#ff9a8a');}
 const TL={out:{imp:.16,drive:1.0,edge:1.45,land:1.8,end:2.5},down:{imp:.16,drive:1.0,edge:1.4,land:1.75,end:2.6},throw:{imp:.16,drive:1.0,edge:1.3,land:1.62,end:2.45},slap:{imp:.16,drive:.72,edge:1.02,land:1.28,end:2.1}};
 function resolve(q,mini,force){
@@ -2371,18 +2458,19 @@ function resolve(q,mini,force){
   const op=power(o.stats,o.kg,ostrat,0,0);
   if(BEATS[s]===ostrat)me+=7;else if(BEATS[ostrat]===s)me-=7;
   if(mini!=null)me+=(mini-.5)*14;
-  let win=force?force==='win':Math.random()<1/(1+Math.exp(-(me-op)/5));const mu=BEATS[s]===ostrat?1:BEATS[ostrat]===s?-1:0,gap=me-op-mu*7;
+  let win=force?force!=='lose':Math.random()<1/(1+Math.exp(-(me-op)/5));const mu=BEATS[s]===ostrat?1:BEATS[ostrat]===s?-1:0,gap=me-op-mu*7;
   // close loss after a mini game: a last stand at the straw (tawara)
   if(!force&&!win&&mini!=null&&!autoMode&&Math.random()<.45&&me-op>-14){startEdge(q,mini,me-op);return;}
   const ws=win?s:ostrat;let{km,kind}=pickKm(ws,win?st.stats:o.stats),hiwaza=false;
   if(force==='lose'){({km,kind}=pick([{km:Tj('寄り切り'),kind:'out'},{km:Tj('押し出し'),kind:'out'}]));}
+  if(force==='first'){km=Tj('押し出し');kind='out';}
   if(force==='win'){({km,kind}=pick([{km:Tj('うっちゃり'),kind:'throw'},{km:Tj('突き落とし'),kind:'slap'},{km:Tj('逆とったり'),kind:'slap'}]));}
   // non-techniques: the loser beats himself (a step out, a stumble, a hand down) in a close bout
   if(!force&&Math.abs(me-op)<5&&Math.random()<.03){const h=pick(HIWAZA);km=h[0];kind=h[1];hiwaza=true;}
   if(win&&!hiwaza){if(!roster.kmBook)roster.kmBook={};const first=!roster.kmBook[km];roster.kmBook[km]=(roster.kmBook[km]||0)+1;
     if(first&&Object.keys(roster.kmBook).length>1)setTimeout(()=>toast((KM_RARE.has(km)?Tj('珍手！ '):'')+Tj('新しい決まり手「')+km+'」（'+Object.keys(roster.kmBook).length+' / '+KM_NAMES.length+Tj('種）')),900);saveRoster();}
   st.fat=Math.min(100,st.fat+(B.n>7?1.4:2.5));
-  if(!st.inj&&Math.random()<.006*Math.max(0,1+deckFx().inj+buff('inj')))injure(pick([1,1,1,2,2,3]),Tj('取組中の不運な倒れ方で'));
+  if(!st.inj&&force!=='first'&&Math.random()<.006*Math.max(0,1+deckFx().inj+buff('inj')))injure(pick([1,1,1,2,2,3]),Tj('取組中の不運な倒れ方で'));
   if(!st.inj&&(st.tiredB||0)>=1&&Math.random()<(.025*st.tiredB+(st.fat>80?.04:0))*(B.n>7?.5:1)*Math.max(0,1+deckFx().inj+buff('inj'))){injure((st.tiredB||0)>=3?3:2,Tj('たまった疲れで、取組中に'));}
   const k=win?{oshi:'oshi',yotsu:'chikara',waza:'waza'}[s]:null;if(k)st.stats[k]+=.25*Math.max(0,1-st.stats[k]/capOf(k));
   if(st.inj>=2&&!B.withdraw){B.withdraw=true;addLog(Tj('ケガがひどく、この場所は途中休場することになった。'));}
@@ -2397,7 +2485,7 @@ function resolve(q,mini,force){
   if(!st.h2h)st.h2h={};const hh=st.h2h[o.name]||(st.h2h[o.name]={w:0,l:0});win?hh.w++:hh.l++;{const ks=Object.keys(st.h2h);if(ks.length>300)delete st.h2h[ks[0]];}
   if(!B.rec)B.rec=[];B.rec.push({w:win,opp:o.name,km});
   const MW={oshi:Tj('突っ張りで圧倒'),yotsu:Tj('寄りが決まった'),waza:Tj('見事ないなし')},ML={oshi:Tj('突っ張り負け'),yotsu:Tj('寄り負け'),waza:Tj('いなし損ね')};
-  const why=kachi&&win&&!force?Tj('母ゆずりの負けん気'):force==='win'?Tj('土俵際で逆転！'):force==='lose'?Tj('土俵際で残せず'):mini!=null&&win&&mini>=.8?MW[s]:mini!=null&&!win&&mini<=.3?ML[s]:hiwaza?(win?Tj('相手の')+km+Tj('（非技）'):Tj('自分の')+km+Tj('（非技）')):win?(q==='sharp'?Tj('鋭い立ち合い'):mu>0?Tj('相性で有利'):gap>6?Tj('地力で圧倒'):gap<-6?Tj('格上を破った'):'')
+  const why=force==='first'?(q==='sharp'?Tj('鋭い立ち合い'):''):kachi&&win&&!force?Tj('母ゆずりの負けん気'):force==='win'?Tj('土俵際で逆転！'):force==='lose'?Tj('土俵際で残せず'):mini!=null&&win&&mini>=.8?MW[s]:mini!=null&&!win&&mini<=.3?ML[s]:hiwaza?(win?Tj('相手の')+km+Tj('（非技）'):Tj('自分の')+km+Tj('（非技）')):win?(q==='sharp'?Tj('鋭い立ち合い'):mu>0?Tj('相性で有利'):gap>6?Tj('地力で圧倒'):gap<-6?Tj('格上を破った'):'')
             :(q==='late'?Tj('立ち遅れ'):mu<0?Tj('相性で不利（相手は')+STYLE[ostrat]+'）':gap<-6?Tj('力の差'):gap>6?Tj('まさかの取りこぼし'):Tj('紙一重'));
   checkAch();
   const upset=win&&o.pos-st.pos>=(o.pos>=KOMU?2:10);
@@ -2498,7 +2586,7 @@ function updateBout(dt){
   if(!anim)return;const a=anim;
   if(a.msgT>0)a.msgT-=dt;
   if(a.phase==='intro'){a.t+=dt*(autoMode?2.5*autoSpd():1);if(a.t>=1.3){a.phase='ready';if(a.pending)choose(B.strat);}}
-  else if(a.phase==='ready'||a.phase==='tachi'){a.t+=dt;if(a.phase==='tachi'&&1-a.t*a.speed<-.05){$('bTachi').hidden=true;if(roster.mini!==false)startMini('late');else resolve('late');}}
+  else if(a.phase==='ready'||a.phase==='tachi'){a.t+=dt;if(a.phase==='tachi'&&a.easy){if(1-a.t*a.speed<-.02)a.t=0;}else if(a.phase==='tachi'&&1-a.t*a.speed<-.05){$('bTachi').hidden=true;if(roster.mini!==false)startMini('late');else resolve('late');}}
   else if(a.phase==='mini'||a.phase==='edge')updateMini(a,dt);
   else if(a.phase==='clash'){
     if(a.freeze>0){a.freeze-=dt;return;}
@@ -2520,8 +2608,14 @@ function afterBout(){
   renderProfile();
   setHoshi();setBoutInfo();renderBLog();
   if(autoMode){document.body.classList.remove('mashlock');setTimeout(nextBout,450/autoSpd());return;}
-  $('bNext').hidden=false;$('nextBtn').textContent=B.day>=B.n?Tj('場所を終える'):Tj('次の一番へ');if(B.mashed)lockBtns([$('nextBtn')],900);
+  if(easyB()){const n=B.day+'番目の結果';FV.at(n);if(B.day<=2)FV.step(n);
+    if(B.day===1){const w=$('bWin');w.hidden=$('editBtn').hidden=false;w.children[0].textContent=Tj('初白星！');w.children[1].textContent=st.name+Tj('、うれしい1勝目。めざすは横綱だ！');}}
+  $('bNext').hidden=false;$('nextBtn').textContent=B.day>=B.n?Tj('場所を終える'):Tj('次の一番へ');if(B.mashed)lockBtns(B.day===1&&easyB()?[$('nextBtn'),$('editBtn')]:[$('nextBtn')],900);
 }
+/* the white ring closes in on the gold one: press when they meet */
+function timingRing(g,W,H,r){const R=W*.3,cy=H*.45,close=1-clamp(Math.abs(r-.32)/.3,0,1);
+  g.strokeStyle='rgba(226,176,74,'+(.6+.4*close)+')';g.lineWidth=4+close*3;g.beginPath();g.arc(W/2,cy,R*.32,0,6.283);g.stroke();
+  g.strokeStyle='rgba(255,255,255,.95)';g.lineWidth=3;g.beginPath();g.arc(W/2,cy,Math.max(1,R*r),0,6.283);g.stroke();}
 function drawBout(t,dt){
   if(!ring||!B||!B.opp)return;const{g,W,H}=ring;const u=H*.17,cx=W/2,fy=H*.76+H*.01;
   const meL=lookFor(st.kg,st.pos,st.face,undefined,st.height,'bout',st.b),opL=lookFor(B.opp.kg,B.opp.pos,B.opp.face,B.opp.mawashi,B.opp.height,'bout',B.opp.zan||(B.opp.rival&&st.b<6)?0:99);
@@ -2564,10 +2658,7 @@ function drawBout(t,dt){
   stepCushions(g,dt);
   // overlays
   const text=(s,y,size,col)=>{g.font=Math.round(size)+'px "Yuji Boku",serif';g.textAlign='center';g.lineWidth=5;g.strokeStyle='rgba(10,10,20,.75)';g.strokeText(s,W/2,y);g.fillStyle=col;g.fillText(s,W/2,y);};
-  if(a&&a.phase==='tachi'){
-    const r=Math.max(0,1-a.t*a.speed),R=W*.3,cy=H*.45,close=1-clamp(Math.abs(r-.32)/.3,0,1);
-    g.strokeStyle='rgba(226,176,74,'+(.6+.4*close)+')';g.lineWidth=4+close*3;g.beginPath();g.arc(W/2,cy,R*.32,0,6.283);g.stroke();
-    g.strokeStyle='rgba(255,255,255,.95)';g.lineWidth=3;g.beginPath();g.arc(W/2,cy,Math.max(1,R*r),0,6.283);g.stroke();
+  if(a&&a.phase==='tachi'){timingRing(g,W,H,Math.max(0,1-a.t*a.speed));if(bout1())drawTags(ring);
     if(!(a.msgT>0))text(Tj('はっけよい'),H*.2,H*.085,'#f3eee2');
   }
   if(a&&a.phase==='clash'&&a.t>.2&&a.t<a.TL.edge){const p=1+Math.sin(t*12)*.04;text(Tj('のこった！'),H*.2,H*.08*p,'#f3eee2');}
@@ -2629,6 +2720,7 @@ function endBasho(){
   // usage log: division (always Japanese), record, then each stat's grade and value and the body weight, e.g. 幕下 5-2｜押A88 力B79 技A90 速S102 158kg
   {const rk=wasMae?'前相撲':r.div,gs=['oshi','chikara','waza','hayasa'].map((k,i)=>'押力技速'[i]+gradeOf(st.stats[k]).replace(' ','')).join(' ');
    LOG('basho',rk+' '+w+'-'+l+(yusho?' 優勝':'')+(B.kyu?' 休'+B.kyu:'')+'｜'+gs+' '+Math.round(st.kg)+'kg');}
+  FV.step('最初の場所を終えた');FV.on=false;
   if(w>l)B.earn=(B.earn||0)+earn(30);if(yusho)B.earn=(B.earn||0)+earn(old>=MAKU?300:150);
   // sansho for maegashira, komusubi and sekiwake
   const sansho=[];if(old>=MAKU&&old<OZEKI&&w>l){if(B.beatTop&&w>=8)sansho.push(Tj('殊勲賞'));if(w>=11)sansho.push(Tj('敢闘賞'));if((B.wazaWins||0)>=6&&w>=10)sansho.push(Tj('技能賞'));}
@@ -3186,9 +3278,9 @@ function checkAchStable(){for(const a of ACH){if(roster.ach[a.id])continue;if((a
 
 /* ---------- daily login bonus ---------- */
 function loginBonus(){const d=new Date(),k=d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
-  if(roster.lastLogin===k)return;const first=!roster.lastLogin;roster.lastLogin=k;roster.loginDays=(roster.loginDays||0)+1;
+  if(roster.lastLogin===k)return;roster.lastLogin=k;roster.loginDays=(roster.loginDays||0)+1;
   const bonus=(roster.loginDays%7===0?500:100)+50*(roster.shops||0);addMoney(bonus);saveRoster();
-  if(!first||Object.keys(roster.list).length)toast(Tj('ログインボーナス　ご祝儀 +')+bonus+(bonus>100?Tj('（7日目の大入り！）'):''));}
+  if(!isFirst())toast(Tj('ログインボーナス　ご祝儀 +')+bonus+(bonus>100?Tj('（7日目の大入り！）'):''));}
 
 let toastT=null;
 function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('on'),2600);}
@@ -3663,14 +3755,14 @@ function loop(now){
   requestAnimationFrame(loop); // first, so one drawing error can never stop the game
   const dt=Math.min(.05,(now-last)/1000);last=now;const t=now/1000;
   if(facePop>0)facePop=Math.max(0,facePop-dt*4);
-  if(cur==='sTitle')drawHero(t);
+  if(cur==='sTitle'){if(demo&&hero)drawDemo(t,dt);else drawHero(t);}
   else if(cur==='sCreate')drawFacePrev(t);
   else if(cur==='sHome')drawAvatar(t,dt);
   else if(cur==='sBout'){updateBout(dt);drawBout(t,dt);drawProfFace(t);}
   else if(cur==='sResult')drawResult(t,dt);
   else if(cur==='sKikyo')drawKikyo(t,dt);
 }
-addEventListener('resize',()=>{crowdCache=null;if(cur==='sTitle')hero=makeCanvas($('heroCv'),2/3);if(cur==='sCreate')facePrev=makeCanvas($('facePrev'),1);
+addEventListener('resize',()=>{crowdCache=null;if(cur==='sTitle')hero=heroCanvas();if(cur==='sCreate')facePrev=makeCanvas($('facePrev'),1);
   if(cur==='sHome'&&avatar){const a=avatar.act;avatar=makeCanvas($('avatar'),102/84);avatar.act=a;}if(cur==='sKikyo')kCv=makeCanvas($('kCv'),220/400);if(cur==='sBout'){ring=makeCanvas($('ring'),330/400);faceCv=makeCanvas($('bFace'),1);}if(cur==='sResult'&&rc)rc=makeCanvas($('rCv'),4/3);});
 
 /* ---------- wire ---------- */
@@ -3683,7 +3775,7 @@ const gachaBack=()=>{if(gachaFrom==='sHome'&&st)renderHome();else renderTitle();
 $('randName').addEventListener('click',()=>{$('nameIn').value=pick(NAMES);}); // only the name: the chosen hometown stays
 $('faceRand').addEventListener('click',()=>{draftFace=randAiFace();buildAiPick();buildFaceOpts();facePop=1;});
 $('modeAi').addEventListener('click',()=>setFaceMode('ai'));$('modeParts').addEventListener('click',()=>setFaceMode('parts'));
-$('enterBtn').addEventListener('click',()=>enter());
+$('enterBtn').addEventListener('click',()=>{if(editing)closeEdit(true);else enter();});
 // quick start: everything on おまかせ (the create screen fills in a random name, face and hometown), straight into the game
 /* ホーム画面に追加: after the 3rd basho, once per device, unless it already runs as an app. Android Chrome gets the real install
    prompt; iPhone Safari gets the steps; in-app browsers (LINE, X, Instagram...) are told to open the game in Safari / Chrome first */
@@ -3706,7 +3798,9 @@ $('redoBtn').addEventListener('click',()=>{const b=$('redoBtn');if(!b.classList.
   if(!st||st.b!==0||st.hist.length)return;const s=st;LOG('redo',Math.round((Date.now()-(parseInt(String(s.id).slice(1,9),36)||Date.now()))/1000)+'秒');
   roster.money=(roster.money||0)+Math.max(0,(s.money||0)-300);if(s.items&&Object.keys(s.items).length)roster.itemPool=Object.assign(roster.itemPool||{},s.items);
   delete roster.list[s.id];if(roster.active===s.id)roster.active=null;st=null;saveRoster();openCreate();});
-$('quickBtn').addEventListener('click',()=>{LOG('create','quick');openCreate(true);enter(true);});
+$('quickBtn').addEventListener('click',()=>{LOG('create','quick');openCreate(true);const D=demo;
+  if(D){draftFace=D.st.face;$('nameIn').value=D.st.name;firstOpp=D.B.opp;}enter(true);demo=null;});
+$('editBtn').addEventListener('click',openEdit);
 $('bashoBtn').addEventListener('click',startBasho);
 $('toTitle').addEventListener('click',()=>{persist();renderTitle();});
 try{history.replaceState({scr:'base'},'');history.pushState({scr:'sTitle'},'');}catch(e){}
@@ -3717,7 +3811,7 @@ addEventListener('popstate',()=>{
   if(cur==='sTitle'&&history.state&&history.state.scr==='base'){toast(Tj('もう一度「戻る」を押すとゲームを閉じます'));return;}
   navBack=true;try{
     if(cur==='sGacha')gachaBack();
-    else if(cur==='sCreate')renderTitle();
+    else if(cur==='sCreate'){if(editing)closeEdit(false);else renderTitle();}
     else if(cur==='sHome'){persist();renderTitle();}
     else if(cur==='sResult')$('backHome').click();
     else if(cur==='sBout'||cur==='sKikyo')toast(cur==='sBout'?Tj('取組中は戻れません。最後まで取りきろう'):Tj('選んでから進もう'));
@@ -3728,7 +3822,7 @@ document.querySelectorAll('.strats button').forEach(b=>b.addEventListener('click
 $('miniChk').addEventListener('change',e=>{roster.mini=e.target.checked;saveRoster();});
 $('autoStrat').addEventListener('change',e=>{roster.autoStrat=e.target.checked;saveRoster();if(e.target.checked&&anim&&(anim.phase==='ready'||anim.phase==='intro')&&!autoMode){const S=stratScores();choose(Object.keys(S).sort((a,b)=>S[b].score-S[a].score)[0]);}});
 $('tachiBtn').addEventListener('click',tachi);
-$('ring').addEventListener('pointerdown',()=>{if(anim&&anim.phase==='tachi')tachi();else if(anim&&(anim.phase==='mini'||anim.phase==='edge')&&(anim.g==='oshi'||anim.g==='edge'))miniInput('tap');});
+$('ring').addEventListener('pointerdown',()=>{if(anim&&anim.phase==='tachi')tachi();else if(anim&&(anim.phase==='mini'||anim.phase==='edge')&&(anim.g==='oshi'||anim.g==='edge'||anim.g==='one'))miniInput('tap');});
 $('nextBtn').addEventListener('click',nextBout);
 $('backHome').addEventListener('click',()=>{rcData=null;if(st&&st.pendingKikyo)openKikyo();else nextAfterEvent();});
 $('kDone').addEventListener('click',()=>nextAfterEvent());
