@@ -32,12 +32,25 @@ meta=f'''<title>横綱への道</title>
 <meta name="twitter:image" content="{site}og-image.jpg?v=3">'''
 assert html.count('<title>横綱への道</title>')==1
 html=html.replace('<title>横綱への道</title>',meta)
+# split the rikishi art into its own files: web/faces.js and web/cast.js keep only names and links, so the game starts after
+# about 0.2 MB instead of 5 MB. The pictures (web/art/<hash>.webp|jpg) load in the background, the first ones needed first
+import re, base64, hashlib
+ART=os.path.join(WEB,'art');shutil.rmtree(ART,ignore_errors=True);os.makedirs(ART);split={}
+def art(m):
+    b=base64.b64decode(m[2]);n=hashlib.sha256(b).hexdigest()[:16]+{'jpeg':'.jpg','webp':'.webp','png':'.png'}[m[1]]
+    open(os.path.join(ART,n),'wb').write(b);return '"art/'+n+'"'
+for f in ['faces.js','cast.js']:
+    src=open(os.path.join(ROOT,f),encoding='utf-8').read();split[f],n=re.subn(r'"data:image/(jpeg|webp|png);base64,([A-Za-z0-9+/=]+)"',art,src)
+    assert n and 'data:image' not in split[f],f
+    html,k=re.subn(re.escape(f)+r'\?v=[0-9a-f]+',f+'?v='+hashlib.sha256(split[f].encode()).hexdigest()[:10],html);assert k==1,(f,k)
 # version stamp: the game compares its BUILD with version.txt online and offers an update when they differ
-import hashlib;assert html.count("'__BUILD__'")==1
+assert html.count("'__BUILD__'")==1
 ver=hashlib.sha256(html.encode('utf-8')).hexdigest()[:12];html=html.replace("'__BUILD__'","'"+ver+"'")
 open(os.path.join(WEB,'version.txt'),'w').write(ver+'\n')
 open(os.path.join(WEB,'index.html'),'w',encoding='utf-8').write(html)
-for f in ['cast.js','faces.js','women.js','tani.js','en.js','en2.js','title.webp']:shutil.copy(os.path.join(ROOT,f),os.path.join(WEB,f))
+for f in split:open(os.path.join(WEB,f),'w',encoding='utf-8').write(split[f])
+for f in ['women.js','tani.js','en.js','en2.js','title.webp']:shutil.copy(os.path.join(ROOT,f),os.path.join(WEB,f))
+shutil.copytree(os.path.join(ROOT,'shots'),os.path.join(WEB,'shots'),dirs_exist_ok=True)
 shutil.copytree(os.path.join(ROOT,'bgm'),os.path.join(WEB,'bgm'),dirs_exist_ok=True)
 # start_url carries ?from=pwa so home-screen / app launches are counted; the Android app (TWA) is set to ?from=android
 json.dump({'id':'./','name':'横綱への道','short_name':'横綱への道','start_url':'./?from=pwa','scope':'./','display':'standalone','orientation':'portrait',
@@ -47,7 +60,8 @@ json.dump({'id':'./','name':'横綱への道','short_name':'横綱への道','st
            {'src':'icon-maskable-512.png','sizes':'512x512','type':'image/png','purpose':'maskable'}]},
   open(os.path.join(WEB,'manifest.webmanifest'),'w',encoding='utf-8'),ensure_ascii=False,indent=1)
 # cache the big art files for a day on hosts that read _headers (Cloudflare Pages / Netlify)
-open(os.path.join(WEB,'_headers'),'w').write('/*.js\n  Cache-Control: public, max-age=86400\n/*.png\n  Cache-Control: public, max-age=604800\n/version.txt\n  Cache-Control: no-store\n/bgm/*\n  Cache-Control: public, max-age=2592000\n')
+open(os.path.join(WEB,'_headers'),'w').write('/*.js\n  Cache-Control: public, max-age=86400\n/*.png\n  Cache-Control: public, max-age=604800\n/art/*\n  Cache-Control: public, max-age=31536000, immutable\n/sw.js\n  Cache-Control: no-cache\n/version.txt\n  Cache-Control: no-store\n/bgm/*\n  Cache-Control: public, max-age=2592000\n')
+for f in ['sw.js',os.path.join('.well-known','assetlinks.json'),'privacy.html','og-image.jpg']:assert os.path.exists(os.path.join(WEB,f)),f+' is missing'
 z=os.path.join(ROOT,'yokozuna-web.zip')
 with zipfile.ZipFile(z,'w',zipfile.ZIP_DEFLATED) as zz:
     for dp,dn,fn in os.walk(WEB):
