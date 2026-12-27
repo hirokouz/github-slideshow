@@ -28,8 +28,8 @@ dl{margin:0;font-size:15px;line-height:1.6}dt{font-size:13px;color:var(--mut)}dd
 .bout{position:relative;background:#e9d3a4;border-radius:10px;overflow:hidden;padding:18px 0 14px;text-align:center}.bout:before{content:"";position:absolute;left:50%;top:50%;width:330px;height:330px;transform:translate(-50%,-50%);border:12px solid #c9a662;border-radius:50%}
 .bout>*{position:relative}.vs{display:flex;justify-content:center;gap:34px}.vs .flag{width:84px;height:210px;transition:transform .5s cubic-bezier(.3,1.5,.5,1),opacity .5s}.vs .flag.e{--f:var(--ao)}.vs .flag.x{--f:var(--aka)}
 .vs.go .flag.e{transform:translateX(12px)}.vs.go .flag.x{transform:translateX(-12px)}.vs .flag.win{transform:scale(1.08)!important}.vs .flag.lose{transform:rotate(9deg) translateY(16px)!important;opacity:.55}
-.call{font:800 24px/1.4 var(--d);margin:12px 10px 0;min-height:2.8em;display:grid;place-items:center}
-.game{background:var(--maku);color:#fff;border-radius:10px;overflow:hidden;margin:18px 0}.game img{display:block;width:100%;aspect-ratio:2/1;object-fit:cover;object-position:50% 25%}.game div{padding:16px 18px 18px}.game h3{font:800 21px/1.45 var(--d);margin:0 0 4px}.game p{font-size:15px;margin:0}.game small{display:block;margin-top:9px;color:#dccfe8;font-size:12.5px;line-height:1.6}
+.call{font:800 23px/1.4 var(--d);margin:26px 12px 0;padding:6px 8px;min-height:3.4em;display:grid;place-items:center;white-space:pre-line;background:#fff;border-radius:8px}#chal .flag{width:92px;height:210px}
+.game{background:var(--maku);color:#fff;border-radius:10px;overflow:hidden;margin:18px 0}.game img{display:block;width:100%;height:auto;aspect-ratio:2/1;object-fit:cover;object-position:50% 25%}.game div{padding:16px 18px 18px}.game h3{font:800 21px/1.45 var(--d);margin:0 0 4px}.game p{font-size:15px;margin:0}.game small{display:block;margin-top:9px;color:#dccfe8;font-size:12.5px;line-height:1.6}
 table{border-collapse:collapse;width:100%;font-size:14.5px;line-height:1.55}th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line)}th{white-space:nowrap;width:5.5em}summary{cursor:pointer;font-weight:700;padding:12px 0}
 footer{background:var(--maku);color:#d9cce4;font-size:13.5px;line-height:1.75;padding:20px 0 30px}footer a{color:#fff;margin-right:14px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -38,7 +38,7 @@ footer{background:var(--maku);color:#d9cce4;font-size:13.5px;line-height:1.75;pa
 </head><body>
 <header><div class="w"><h1>四股名メーカー</h1><p id="sub">名前と出身地から、あなたの四股名を診断。友だちの四股名と取組もできます。</p></div></header><div class="drape"></div>
 <main class="w">
-<section id="chal" class="card" hidden><h2 style="margin:0 0 12px" id="chT"></h2><div class="res"><div class="flag" id="cF" style="--f:var(--ao)"><b></b></div><div class="t"><p class="yo" id="cY"></p><dl><dt>最高位の予想</dt><dd class="big" id="cR"></dd><dt>得意技</dt><dd id="cW"></dd></dl></div></div><p style="margin:14px 0 0">あなたの四股名を作ると、すぐに取組が始まります。</p></section>
+<section id="chal" class="card" hidden><h2 style="margin:0 0 12px" id="chT"></h2><div class="res"><div class="flag" id="cF" style="--f:var(--aka)"><b></b></div><div class="t"><p class="yo" id="cY"></p><dl><dt>最高位の予想</dt><dd class="big" id="cR"></dd><dt>得意技</dt><dd id="cW"></dd></dl></div></div><p style="margin:14px 0 0">あなたの四股名を作ると、すぐに取組が始まります。</p></section>
 <section id="bout" hidden><div class="bout"><div class="vs" id="vs"><div class="flag x" id="bX"><b></b></div><div class="flag e" id="bE"><b></b></div></div><div class="call" id="call" role="status"></div></div>
 <div id="boutBtns" hidden><a class="btn line" id="bLine" target="_blank" rel="noopener">結果をLINEで送り返す</a><button class="btn" type="button" id="bMore">ほかの方法で送る</button></div><p class="mut" id="bMsg" role="status" style="margin:8px 0 0"></p></section>
 <section id="res" class="card" hidden><div class="res"><div class="flag" id="rF"><b></b></div><div class="t"><p class="yo" id="rY"></p><dl><dt>最高位の予想</dt><dd class="big" id="rR"></dd><dt>得意技</dt><dd id="rW"></dd></dl></div></div><p class="say" id="rT"></p><p class="mut" id="rM" style="margin:0"></p>
@@ -69,8 +69,8 @@ function parse(k){var c=String(k||'').split('-');if(c.length!==8)return null;c=c
 function info(c){var pl=P[c[0]][1+c[2]],st=S[c[1]],sf=st[2][c[3]],w=W[c[5]],n,y,m='「'+sf[0]+'」は'+sf[2]+'を表します。';
  if(c[4]===2){n=w[0]+sf[0];y=w[1]+sf[1];m='「'+w[0]+'」は'+w[2]+'、'+m}else{m='「'+pl[0]+'」は'+pl[2]+'から。'+m;if(c[4]===1){n=pl[0]+'ノ'+sf[0];y=pl[1]+'の'+sf[1].replace(/^ざ/,'さ').replace(/^だけ/,'たけ')}else{n=pl[0]+sf[0];y=pl[1]+sf[1]}}
  return{n:n,y:y,m:m,r:R[c[6]],k:st[3][(c[7]+c[3])%4],t:T[c[7]],type:st[0],home:c[0]<47?P[c[0]][0]:'',code:c.join('-')}}
-function flag(el,i,max){el.firstElementChild.textContent=i.n;el.style.setProperty('--n',Math.min(max,Math.floor((el.id[0]==='b'?186:280)/(i.n.length*1.05))))}
-function fill(p,i){flag($(p+'F'),i,54);$(p+'Y').textContent=i.y;$(p+'R').textContent=i.r;$(p+'W').textContent=i.k[0]}
+function flag(el,i,max){el.firstElementChild.textContent=i.n;el.style.setProperty('--n',Math.min(max,Math.floor((el.id==='rF'?280:186)/(i.n.length*1.05))))}
+function fill(p,i){flag($(p+'F'),i,p==='r'?54:42);$(p+'Y').textContent=i.y;$(p+'R').textContent=i.r;$(p+'W').textContent=i.k[0]}
 /* 取組：2人の組み合わせだけで決まるので、どちらの端末で見ても同じ結果になる */
 function bout(a,b){var s=[a,b].sort(function(x,y){return x.code<y.code?-1:x.code>y.code?1:0}),h=hash(s[0].code+'/'+s[1].code),d=R.indexOf(s[0].r)-R.indexOf(s[1].r),w=(h%100)<50+d*7?s[0]:s[1],l=w===s[0]?s[1]:s[0];return{w:w,l:l,k:w.k,kin:l.r==='横綱'&&w.r==='前頭'}}
 var q=new URLSearchParams(location.search),foe=parse(q.get('k')),prev=parse(q.get('v')),me=null,cur=null,invited=!!foe;
@@ -82,8 +82,8 @@ function result(){return'【取組結果】「'+cur.w.n+'」が「'+cur.l.n+'」
 var foeI=foe&&info(foe);
 function play(x,e,after){cur=bout(x,e);$('bout').hidden=false;flag($('bX'),x,40);flag($('bE'),e,40);['bX','bE'].forEach(function(i){$(i).classList.remove('win','lose')});$('vs').classList.remove('go');$('call').textContent='見合って、見合って';
  var fast=matchMedia('(prefers-reduced-motion:reduce)').matches;setTimeout(function(){$('vs').classList.add('go');$('call').textContent='はっけよい、のこった！'},fast?0:900);
- setTimeout(function(){var xw=cur.w===x;$('bX').classList.add(xw?'win':'lose');$('bE').classList.add(xw?'lose':'win');$('call').textContent=cur.k[0]+'で「'+cur.w.n+'」の勝ち！'+(cur.kin?'金星！':'');if(after)after()},fast?0:2300)}
-if(foe){if(prev){var o=info(prev);$('chT').textContent='「'+foeI.n+'」が次の相手を待っています';play(foeI,o)}else $('chT').textContent='「'+foeI.n+'」から挑戦状が届きました';fill('c',foeI);$('chal').hidden=false;$('sub').textContent='あなたの四股名を作って、取組で勝負しましょう。';$('mk').textContent='四股名を作って勝負する'}
+ setTimeout(function(){var xw=cur.w===x;$('bX').classList.add(xw?'win':'lose');$('bE').classList.add(xw?'lose':'win');$('call').textContent=cur.k[0]+'で\n「'+cur.w.n+'」の勝ち！'+(cur.kin?'金星！':'');if(after)after()},fast?0:2300)}
+if(foe){if(prev){var o=info(prev);$('chT').textContent='「'+foeI.n+'」が次の相手を待っています';$('chal').before($('bout'));$('sub').textContent='取組の結果です。';play(foeI,o)}else $('chT').textContent='「'+foeI.n+'」から挑戦状が届きました';fill('c',foeI);$('chal').hidden=false;if(!prev)$('sub').textContent='あなたの四股名を作って、取組で勝負しましょう。';$('mk').textContent='四股名を作って勝負する'}
 LOG('land','');
 var salt=0,last='';
 $('f').addEventListener('submit',function(ev){ev.preventDefault();var p=$('pf').value;if(p===''){$('fm').textContent='出身地を選んでください。';$('pf').focus();return}$('fm').textContent='';

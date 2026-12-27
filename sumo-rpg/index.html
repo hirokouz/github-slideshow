@@ -1806,7 +1806,7 @@ function refreshTitleFaces(){
 let demo=null;
 const FV=window.__F||{on:false,at(){},step(){}};
 const isFirst=()=>!(Object.keys(roster.list).length||roster.hall.length||Object.keys(roster.kmBook||{}).length||Object.keys(roster.cards||{}).length);
-function makeDemo(){const ids=entryIds();if(ids.length<2)return null;const me=aiFace(ids[0]),op=aiFace(ids[2]||ids[1]);let on;const name=pick(NAMES);do{on=pick(OP_A)+pick(OP_B);}while(on===name);
+function makeDemo(){const ids=entryIds();if(ids.length<2)return null;const me=aiFace(ids[0]),op=aiFace(ids[2]||ids[1]);let on;const ny=nyumon(),name=ny?ny.name:pick(NAMES);do{on=pick(OP_A)+pick(OP_B);}while(on===name);
   wantArt(ids[0],op.img);const lv=levelOf(0)*.8;
   return{st:{name,face:me,kg:START.oshi.kg,pos:0,b:0,height:profileSeed('oshi').height,maezumo:true},
     B:{opp:{name:on,age:16,pos:0,mae:true,style:'yotsu',stats:{oshi:lv,chikara:lv,waza:lv,hayasa:lv},kg:104,height:182,face:op,mawashi:'#26262e',zan:true}},fx:[],cam:{z:1,fx:0,shake:0},gyX:null,anim:null,ok:false};}
