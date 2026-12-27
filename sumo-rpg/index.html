@@ -463,6 +463,11 @@ body.mashlock label.auto,body.mashlock .fixrow{pointer-events:none;opacity:.5}
 #bTachi .hint{margin-top:5px!important;font-size:11px}
 /* title + result */
 #heroCv{width:min(100%,calc(30dvh * 1.5))}
+#pickTip{color:var(--kin);font-weight:700}.hero{gap:10px}.hero p{font-size:14.5px;text-wrap:balance;margin:0}.logo{font-size:clamp(44px,15.5vw,84px);white-space:nowrap}:lang(en) .logo{font-size:clamp(34px,11vw,64px)}.logo .sub{margin-bottom:8px}
+#quickBtn small{display:block;font-size:12px;font-weight:700;opacity:.8;margin-top:2px}#quickBtn.booting,#newBtn.booting{opacity:.75}
+.shots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.shots figure{margin:0;display:grid;gap:5px;align-content:start}
+.shots img{width:100%;height:auto;aspect-ratio:6/7;object-fit:cover;border-radius:8px;border:1px solid var(--line);display:block;background:var(--ai2)}
+.shots figcaption{font-size:11.5px;line-height:1.45;color:var(--nezumi)}.shots b{display:block;font-size:13.5px;color:var(--kin)}
 #rCv{max-width:min(240px,26dvh)}
 .result-big{font-size:clamp(40px,12vw,58px)}
 /* homecoming */
@@ -525,8 +530,20 @@ body.mashlock label.auto,body.mashlock .fixrow{pointer-events:none;opacity:.5}
     </div>
     <p class="label" id="rosterLabel" hidden>部屋の力士</p>
     <div class="roster" id="roster"></div>
-    <button class="primary" id="newBtn">新弟子として入門する</button>
-    <button class="ghost" id="quickBtn" hidden>おまかせで入門して、すぐ遊ぶ<small style="display:block;font-size:11.5px;opacity:.8;font-weight:500">しこ名・顔・出身地はあとから気にしなくてOK</small></button>
+    <script>
+    // the buttons can be pressed the moment they are on screen: a press made while the game is still loading is remembered and carried out when it is ready
+    window.__known=false;try{window.__known=Object.keys((JSON.parse(localStorage.getItem('sumo-rpg-roster-v1')||'null')||{}).list||{}).length>0;}catch(e){}
+    document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.booting');if(!b)return;window.__want=b.id;let en=false;try{en=localStorage.getItem('sumo-rpg-lang')==='en';}catch(x){}
+      (b.querySelector('span')||b).textContent=en?'Loading…':'準備中…';});
+    </script>
+    <button class="primary booting" id="quickBtn"><span id="quickLbl">すぐ遊ぶ</span><small>無料・登録なし。押したらすぐ最初の取組へ</small></button>
+    <button class="ghost booting" id="newBtn">名前や顔を選んで入門する</button>
+    <div class="shots" id="tShots">
+      <figure><img src="shots/bout.webp" width="360" height="420" loading="lazy" alt=""><figcaption><b>取組</b>作戦を選び、連打とタイミングで勝つ</figcaption></figure>
+      <figure><img src="shots/keiko.webp" width="360" height="420" loading="lazy" alt=""><figcaption><b>稽古</b>体と技をきたえて強くなる</figcaption></figure>
+      <figure><img src="shots/banzuke.webp" width="360" height="420" loading="lazy" alt=""><figcaption><b>番付</b>勝ち越して横綱をめざす</figcaption></figure>
+    </div>
+    <script>if(window.__known){document.getElementById('quickBtn').hidden=true;document.getElementById('tShots').hidden=true;}</script>
     <p class="muted" id="tLogin" style="font-size:12px;text-align:center;margin:2px 0 0"></p>
     <div class="row" style="justify-content:space-between"><span class="purse">ご祝儀<b id="tMoney">0</b></span><button class="ghost" id="tGacha" style="width:auto">ご祝儀ガチャ</button></div>
     <div class="panel"><details class="more"><summary><span class="label">殿堂（引退した力士たち）</span><span class="muted" style="font-size:12px" id="tPrestige"></span></summary><div class="hall" id="tHall" style="margin-top:10px"></div></details></div>
@@ -693,6 +710,7 @@ body.mashlock label.auto,body.mashlock .fixrow{pointer-events:none;opacity:.5}
     </div>
     <canvas id="ring" aria-label="土俵"></canvas>
     <div id="bPick">
+      <p class="hint" id="pickTip" hidden>まずは「有利」と出ている作戦を選んでみよう</p>
       <p class="hint" style="margin-bottom:8px">押しは四つに、四つは技に、技は押しに強い</p>
       <div class="strats">
         <button data-s="oshi"><i class="mu"></i><span class="k">押</span><b>押し<em class="pw"></em></b><span>押し・体重</span></button>
@@ -761,18 +779,12 @@ if(window.CanvasRenderingContext2D&&!CanvasRenderingContext2D.prototype.roundRec
   // script errors go to the usage log too (each message once, at most 3 per visit), so breakage on players' phones is seen
   const seen=new Set();addEventListener('error',e=>{try{const m=String(e.message||'error').replace(/^Uncaught /,'').slice(0,44)+' @'+(e.lineno||0);if(!on||!navigator.sendBeacon||seen.has(m)||seen.size>=3)return;seen.add(m);
     navigator.sendBeacon('https://yokozuna-hit.j2prco.workers.dev/e',new Blob([JSON.stringify({vid,src:s0,ev:'err',detail:m,lang})],{type:'text/plain'}));}catch(x){}});
-  const nb=document.getElementById('newBtn'),w=lang==='en'?'Loading…':'準備中…';if(nb){nb.dataset.label=nb.textContent;nb.disabled=true;nb.classList.add('booting');nb.textContent=w;}
-  window.__boot=p=>{const n=document.getElementById('newBtn');if(n&&n.classList.contains('booting'))n.textContent=w+' '+p+'%';};}catch(e){window.__boot=()=>{};}})();
+  if(lang==='en')document.write('<script src="en.js?v=189e9105c7"><\/script><script src="en2.js?v=3cdccb516f"><\/script>');}catch(e){}})();
 </script>
 <script src="faces.js?v=2e781a3c6f"></script>
-<script>__boot(35)</script>
 <script src="cast.js?v=03024ef888"></script>
-<script>__boot(95)</script>
-<script src="en.js?v=31a2c8e1f3"></script>
-<script src="en2.js?v=0837ec8e5e"></script>
 <script>
 (()=>{
-{const n=document.getElementById('newBtn');if(n&&n.classList.contains('booting')){n.textContent=n.dataset.label;n.disabled=false;n.classList.remove('booting');}}
 /* ---------- language: English mode translates text as it reaches the screen (see en.js) ---------- */
 const LANG=(()=>{try{return localStorage.getItem('sumo-rpg-lang')||'ja';}catch(e){return'ja';}})();
 const EN=LANG==='en'&&window.I18N_EN?window.I18N_EN:null;
@@ -797,7 +809,8 @@ LOG('load','開始 '+(performance.now()/1000).toFixed(1)+'秒');
   const end=ok=>{if(!ok)failed=true;if(--left>0)return;clearTimeout(showT);pill.hidden=true;LOG('load','絵 '+(failed?'失敗':((performance.now()-t0)/1000).toFixed(1)+'秒'));};
   let showT=0;const lazy=(src,done)=>{const t=document.createElement('script');t.src=src;t.onload=()=>{try{done();}catch(e){}end(true);};t.onerror=()=>end(false);document.body.append(t);};
   const go=()=>{t0=performance.now();showT=setTimeout(()=>{if(left>0)pill.hidden=false;},1200);lazy('women.js?v=4e041303c9',()=>fillWIMG());lazy('tani.js?v=6d5685c4ed',()=>fillTIMG());};
-  if(document.readyState==='complete')setTimeout(go,300);else addEventListener('load',()=>setTimeout(go,300));}
+  // after the rikishi art (or 40 seconds at the latest), so it never slows down the first bouts
+  let went=false;const once=()=>{if(!went){went=true;go();}};setTimeout(()=>{ART.idle.push(once);artPump();},300);setTimeout(once,40000);}
 /* offline copy + installable app (Android TWA / home screen): only on the public site */
 if('serviceWorker' in navigator&&/(^|\.)yokozuna-sumo\.pages\.dev$/.test(location.hostname))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 /* ---------- share a milestone (promotion, makuuchi yusho, retirement): the phone's share sheet, else X.
@@ -1070,7 +1083,7 @@ function recastRoster(){const ids=castIds();if(!ids.length)return;let changed=fa
   if(changed)saveRoster();}
 function saveRoster(){try{localStorage.setItem(ROSTER_KEY,JSON.stringify(roster));}catch(e){}}
 function persist(){if(!st)return;st.touched=Date.now();roster.list[st.id]=st;roster.active=st.id;saveRoster();}
-function play(id){st=roster.list[id];if(!st)return;roster.active=id;saveRoster();if(st.retiring)openRetire(id);else if(st.pendingKikyo)openKikyo();else if(st.basho)startBasho();else renderHome();}
+function play(id){st=roster.list[id];if(!st)return;wantArt(st.face&&st.face.img,st.rival&&st.rival.face&&st.rival.face.img);roster.active=id;saveRoster();if(st.retiring)openRetire(id);else if(st.pendingKikyo)openKikyo();else if(st.basho)startBasho();else renderHome();}
 const PREFS=['北海道','青森','秋田','岩手','山形','宮城','福島','茨城','栃木','群馬','埼玉','千葉','東京','神奈川','新潟','富山','石川','福井','山梨','長野','岐阜','静岡','愛知','三重','滋賀','京都','大阪','兵庫','奈良','和歌山','鳥取','島根','岡山','広島','山口','徳島','香川','愛媛','高知','福岡','佐賀','長崎','熊本','大分','宮崎','鹿児島','沖縄','モンゴル'];
 function profileSeed(type){return{age0:15+Math.floor(Math.random()*8),height:Math.round(({oshi:180,yotsu:184,waza:175}[type]||180)+rnd(-4,5)),home:pick(PREFS)};}
 const ageOf=s=>s.age0+Math.floor(s.b/6);
@@ -1260,8 +1273,10 @@ function drawSpriteRig(g,x,y,u,dir,P,L){
 function poseIndex(P){const f=P.fall||0,lean=P.lean||0,c=P.crouch||0,arm=Math.max(P.armF||0,P.armB||0);
   if(f>.6)return 6;if(f<-.15||(P.expr==='lose'&&lean<.3))return 5;if(P.hd>.5&&c>.75)return 1;if(lean<.3)return 0;
   if(P.charge)return 2;if(P.throw)return 8;if(P.grip)return P.brace?9:7;if(arm>1.08)return 3;return 4;}
+/* a pose still loading: borrow the same pose from a rikishi who already has it, rather than drop to the plain drawn figure */
+function poseStandIn(i){for(const id of castIds()){const p=AIF[id]&&AIF[id].poses;if(p)for(const k of ['slim','mid','seki']){const im=p[k]&&okImg(p[k][i]);if(im)return im;}}return null;}
 function drawPoseSprite(g,x,y,u,dir,P,L){
-  let i=poseIndex(P);if(i>=L.poses.length)i=i===9?5:4;const im=L.poses[i];if(!im||!im.complete||!im.naturalWidth)return false;
+  let i=poseIndex(P);if(i>=L.poses.length)i=i===9?5:4;const im=okImg(L.poses[i])||poseStandIn(i);if(!im)return false;
   const Hs=u*2.75*(L.poseH[i]||1),Ws=Hs*im.naturalWidth/im.naturalHeight,f=P.fall||0,lift=(f>.6&&f<1.2)?(P.lift||0):Math.max(0,P.lift||0)*(f>.6?0:1);
   g.save();g.translate(x,y);g.fillStyle='rgba(40,20,5,.28)';g.beginPath();g.ellipse(0,0,Ws*.42,u*.12,0,0,6.283);g.fill();
   g.translate(0,-lift*u);if(i===5&&f<0)g.rotate(f*.8*dir);g.scale(dir,1);
@@ -1349,10 +1364,20 @@ const EL=(x,y,rx,ry,rot)=>g=>{g.moveTo(x+rx*Math.cos(rot||0),y+rx*Math.sin(rot||
 function seeded(n){let s=n>>>0||1;return()=>{s^=s<<13;s>>>=0;s^=s>>17;s^=s<<5;s>>>=0;return s/4294967296;};}
 const portraitCache=new Map();let grainCache=null;
 const AIF={};
-const IMG=u=>{const im=new Image();im.src=u;return im;};
-for(const f of [...(window.AI_CAST||[]),...(window.AI_CHARS||[]),...(window.AI_FACES||[])]){const o={meta:f,img:new Image(),ex:{}};o.img.src=f.src;
-  if(f.faces){o.faces={};for(const k in f.faces)o.faces[k]=IMG(f.faces[k]);o.poses={};for(const k in f.poses)o.poses[k]=f.poses[k].map(p=>IMG(p.src));}
-  if(f.exprs){o.exprs={};for(const h in f.exprs){o.exprs[h]={};for(const e in f.exprs[h])o.exprs[h][e]=IMG(f.exprs[h][e]);}}if(f.ring){o.ring=new Image();o.ring.src=f.ring;}if(typeof f.side==='string'){o.side=new Image();o.side.src=f.side;o.sideLow=new Image();o.sideLow.src=f.sideLow;}if(f.ex)for(const k in f.ex){const im=new Image();im.src=f.ex[k];o.ex[k]=im;}AIF[f.id]=o;}
+/* art loader. In the web build every picture is its own file (tools/build_web.py), so the game starts before the art has arrived.
+   IMG(url, tier): tier 0 starts at once; the rest wait in a queue, lowest tier first, a few at a time. wantArt(id) moves one
+   rikishi's pictures to the front. A failed picture is tried again. Pictures inside the page (data:) are set straight away. */
+const ART={q:[],on:0,max:8,idle:[]};
+const artPump=()=>{while(ART.on<ART.max&&ART.q.length){let k=0;for(let i=1;i<ART.q.length;i++)if(ART.q[i].tier<ART.q[k].tier)k=i;artGo(ART.q.splice(k,1)[0]);}
+  if(!ART.on&&!ART.q.length)for(const f of ART.idle.splice(0))f();};
+const artGo=j=>{ART.on++;const end=ok=>{j.im.onload=j.im.onerror=null;ART.on--;if(!ok&&(j.n=(j.n||0)+1)<6)setTimeout(()=>{ART.q.push(j);artPump();},800*2**j.n);artPump();};
+  j.im.onload=()=>end(true);j.im.onerror=()=>end(false);if(j.n)j.im.removeAttribute('src');j.im.src=j.u;};
+const IMG=(u,tier=5,own)=>{const im=new Image();if(!u)return im;if(u.startsWith('data:')){im.src=u;return im;}const j={im,u,tier,own};if(tier===0)artGo(j);else ART.q.push(j);return im;};
+const wantArt=(...ids)=>{for(const j of ART.q)if(j.own&&ids.includes(j.own)&&j.tier<5)j.tier=Math.min(j.tier,1+j.tier/10);artPump();};
+setTimeout(artPump,0);
+for(const f of [...(window.AI_CAST||[]),...(window.AI_CHARS||[]),...(window.AI_FACES||[])]){const own=f.cast?f.id:null,o={meta:f,img:IMG(f.src,own?0:7),ex:{}};
+  if(f.faces){o.faces={};for(const k in f.faces)o.faces[k]=IMG(f.faces[k],own?(k==='oicho'?4:0):7,own);o.poses={};for(const k in f.poses)o.poses[k]=f.poses[k].map((p,i)=>IMG(p.src,own?({slim:2,mid:3}[k]||4)-(i<2&&k!=='seki'?1:0):7,own));}
+  if(f.exprs){o.exprs={};for(const h in f.exprs){o.exprs[h]={};for(const e in f.exprs[h])o.exprs[h][e]=IMG(f.exprs[h][e],own?(h==='oicho'?4:2):7,own);}}if(f.ring)o.ring=IMG(f.ring,7);if(typeof f.side==='string'){o.side=IMG(f.side,7);o.sideLow=IMG(f.sideLow,7);}if(f.ex)for(const k in f.ex)o.ex[k]=IMG(f.ex[k],7);AIF[f.id]=o;}
 const WIMG={};function fillWIMG(){for(const pid in (window.AI_WOMEN||{})){if(WIMG[pid])continue;const w=window.AI_WOMEN[pid],o={exprs:{},looks:{}};for(const k in w.exprs)o.exprs[k]=IMG(w.exprs[k]);for(const k in w.looks)o.looks[k]=IMG(w.looks[k]);WIMG[pid]=o;}}fillWIMG();
 const okImg=im=>im&&im.complete&&im.naturalWidth>0?im:null;
 function wImg(pid,kind,key){const o=WIMG[pid];return o?okImg(o[kind][key])||(kind==='exprs'?okImg(o.exprs.normal):null):null;}
@@ -1370,10 +1395,14 @@ const FACE_FIT={n1:{zan:[100,65,130],chon:[115,85,131],oicho:[100,75,130]},n2:{z
 function drawFit(x,im,N,fit){if(!fit){x.drawImage(im,0,0,N,N);return;}const k=N/256,cxF=fit[2]||128,sc=Math.max(1,80/fit[1],128/(256-cxF),128/cxF);
   // never shrink (that would leave gaps at the shoulders); keep the eyes on one line
   const w=256*sc*k,ey=Math.max(110*k-fit[0]*sc*k,N-w),ex=clamp(128*k-cxF*sc*k,N-w,0);x.drawImage(im,ex,Math.min(0,ey),w,w);}
+/* a plain head-and-shoulders shape, shown for the moment until a rikishi's face has loaded */
+const waitCv=new Map();function waitFace(N){let c=waitCv.get(N);if(c)return c;c=document.createElement('canvas');c.width=c.height=N;const g=c.getContext('2d');g.fillStyle='rgba(120,96,64,.35)';
+  g.beginPath();g.ellipse(N/2,N*.43,N*.19,N*.24,0,0,6.283);g.fill();g.beginPath();g.ellipse(N/2,N*1.02,N*.46,N*.34,0,Math.PI,0);g.fill();c.isAi=true;waitCv.set(N,c);return c;}
 function portrait(F,expr,oicho,N){
   const o=aiReady(F);
+  if(!o&&F&&F.img&&AIF[F.img]&&AIF[F.img].meta.cast)return waitFace(N);
   if(o){const k=EXMAP[expr]||'normal';let im=o.ex[k]&&o.ex[k].complete&&o.ex[k].naturalWidth?o.ex[k]:o.img;let hk='';
-    if(o.exprs){hk=oicho===true?'oicho':oicho==='chon'?'chon':isZan(F)?'zan':'chon';const set=o.exprs[hk]||o.exprs.chon,ok=x=>x&&x.complete&&x.naturalWidth;im=ok(set[k])?set[k]:ok(set.normal)?set.normal:im;hk+=k;}
+    if(o.exprs){hk=oicho===true?'oicho':oicho==='chon'?'chon':isZan(F)?'zan':'chon';const set=o.exprs[hk]||o.exprs.chon,ok=x=>x&&x.complete&&x.naturalWidth;im=ok(set[k])?set[k]:ok(set.normal)?set.normal:im;hk+=im===set[k]?k:'~';}
     else if(o.faces&&im===o.img){hk=oicho===true?'oicho':oicho==='chon'?'chon':isZan(F)?'zan':'chon';const fi=o.faces[hk];if(fi&&fi.complete&&fi.naturalWidth)im=fi;}
     const key='ai,'+F.img+','+(im===o.img?'base':k)+hk+','+N;let c=portraitCache.get(key);if(c)return c;
     c=document.createElement('canvas');c.width=c.height=N;drawFit(c.getContext('2d'),im,N,im===o.img?null:(FACE_FIT[F.img]||{})[['zan','chon','oicho'].find(b=>hk.startsWith(b))]);c.isAi=true;
@@ -1725,10 +1754,10 @@ function closeSheet(){const sh=$('sheet');if(sh)sh.hidden=true;if(SND.previewing
 /* ---------- title ---------- */
 let hero=null;const HERO_FACES=[randFace(),randFace()];
 let titleWait=0;
-function castArtReady(){for(const id of castIds()){const o=AIF[id];if(!o||!o.img.complete)return false;for(const h in (o.faces||{}))if(!o.faces[h].complete)return false;}return true;}
+function castArtReady(){for(const id of castIds()){const o=AIF[id];if(!o||!okImg(o.img))return false;for(const h in (o.faces||{}))if(!okImg(o.faces[h]))return false;}return true;}
 function refreshTitleFaces(){
   // art may still be loading on the first paint; redraw the faces once it has arrived
-  if(cur!=='sTitle')return;if(!castArtReady()){if(titleWait++<60)setTimeout(refreshTitleFaces,250);return;}titleWait=0;
+  if(cur!=='sTitle')return;if(!castArtReady()){if(titleWait++<480)setTimeout(refreshTitleFaces,250);return;}titleWait=0;
   document.querySelectorAll('#roster img[data-rk]').forEach(im=>{const s=roster.list[im.dataset.rk];if(s)try{im.src=portrait(listFace(s),'normal',s.pos>=JURYO,160).toDataURL();}catch(e){}});
   document.querySelectorAll('img[data-hall]').forEach(im=>{const h=roster.hall[+im.dataset.hall];if(h)try{im.src=portrait(h.face,'normal',h.oicho,96).toDataURL();}catch(e){}});}
 function renderTitle(){
@@ -1756,7 +1785,7 @@ function renderTitle(){
   for(const h of roster.hall.slice().reverse()){const row=document.createElement('div');row.className='h';const im=document.createElement('img');im.alt='';im.dataset.hall=roster.hall.indexOf(h);try{im.src=portrait(h.face,'normal',h.oicho,96).toDataURL();}catch(e){}
     const a=document.createElement('div');a.innerHTML='<div class="hn"></div><div class="muted"></div>';a.children[0].textContent=h.name;a.children[1].append(badgeLabel(h.best),h.w+Tj('勝')+h.l+Tj('敗・')+h.years+Tj('年')+(h.path?Tj('・')+h.path:''));
     const y=document.createElement('div');y.style.cssText='color:var(--kin);font-weight:700;text-align:right';y.textContent=h.makuYusho?Tj('幕内優勝')+h.makuYusho+Tj('回'):'';row.append(im,a,y);hb.append(row);}
-  $('newBtn').textContent=ids.length?Tj('新しい力士を入門させる'):Tj('新弟子として入門する');$('newBtn').className=ids.length?'ghost':'primary';$('quickBtn').hidden=!!ids.length;
+  $('newBtn').textContent=ids.length?Tj('新しい力士を入門させる'):Tj('名前や顔を選んで入門する');$('quickLbl').textContent=Tj('すぐ遊ぶ');$('newBtn').className='ghost';$('quickBtn').className='primary';$('quickBtn').hidden=!!ids.length;$('tShots').hidden=!!(ids.length||roster.hall.length);
   {const d=roster.loginDays||0,shops=roster.shops||0,nx=((d+1)%7===0?500:100)+50*shops;$('tLogin').textContent=d?Tj('ログイン')+d+Tj('日目。明日のログインボーナスは ご祝儀 +')+nx+((d+1)%7===0?Tj('（7日目の大入り！）'):''):'';}
   show('sTitle');hero=makeCanvas($('heroCv'),2/3);
 }
@@ -1855,7 +1884,7 @@ function drawFacePrev(t){
   g.save();g.translate(W/2,H/2+bob);g.scale(1+pop,1+pop);g.drawImage(img,-W/2,-H/2,W,H);g.restore();
 }
 let creating=false; // the create screen is open (to log people who leave it without entering)
-function enter(){creating=false;
+function enter(quick){creating=false;
   const name=($('nameIn').value||'').trim()||pick(NAMES);
   const type=document.querySelector('input[name=type]:checked').value;const s0=START[type];
   const age=+document.querySelector('input[name=age]:checked').value,AB=AGE_START[age];
@@ -1887,8 +1916,15 @@ function enter(){creating=false;
   addLog(st.maezumo?Tj('親方「まずは前相撲だ。勝てば来場所から序ノ口に名前が載る」'):Tj('付出の新弟子は前相撲なし。いきなり三段目の土俵に上がる。'));
   if(st.pBonus>0)addLog(Tj('部屋の格のおかげで稽古がはかどる（成長 +')+Math.round(st.pBonus*100)+'%）');
   addLog(age===22?Tj('親方「大学で鍛えた体だ。三段目付出から一気に駆け上がれ」'):age===18?Tj('親方「高校相撲の経験を生かせ。まずは序ノ口で勝ち越しだ」'):Tj('親方「今日からお前は')+name+Tj('だ。若さが武器だ、とことん鍛えるぞ」'));
-  persist();facePrev=null;openLife({kind:'school'});
+  persist();facePrev=null;rivalFace();wantArt(st.face.img,st.rival.face&&st.rival.face.img);
+  if(quick===true){quickStart();return;}
+  openLife({kind:'school'});
 }
+/* すぐ遊ぶ: the first five sessions are done for him (the recommended ones), so the first press leads straight to the first bout.
+   The school scene comes after that basho, and then the stablemaster explains the training room. */
+function quickStart(){st.quick=true;st.lifeQ=[{kind:'school'},...(st.lifeQ||[])];
+  for(let i=0;i<TURNS&&st.used<TURNS;i++)train(ACTS.find(a=>a.id===recommendAct())||ACTS[0]);
+  startBasho();}
 
 /* ---------- home ---------- */
 const TURNS=5;
@@ -1919,7 +1955,7 @@ function tutSteps(){const fav={oshi:[Tj('てっぽう'),Tj('押し')],yotsu:[Tj(
   {sel:'#bashoBtn',t:Tj('本場所では毎日1番ずつ取組がある。\n作戦を選んで立ち合い、そのあと作戦ごとの勝負（押しは連打、四つはタイミング、技は反応）。\n負けそうでも土俵際で連打すれば逆転できる。\n勝ち越せば番付が上がり、負け越せば下がる。')},
   {sel:'#autoBtn',t:Tj('忙しいときは「オート」で進められる。\nどこで止めるかも選べるぞ。\n遊び方は「？ 遊び方」でいつでも見られる。さあ、稽古だ！')}];}
 let tutI=0,tutList=null;
-function startTut(){if(!st||autoGrow)return;tutList=tutSteps();tutI=0;$('tut').hidden=false;showTut();}
+function startTut(full){if(!st||autoGrow)return;const all=tutSteps();tutList=full===true?all:[0,3,4,7,8].map(i=>all[i]);/* first visit: only what the next basho needs */tutI=0;$('tut').hidden=false;showTut();}
 const BANZUKE_GUIDE=[['序ノ口','いちばん下。新弟子はここから（前相撲で勝つと載る）'],['序二段','いちばん人数が多い段'],['三段目','ここまでは浴衣に下駄'],['幕下','十両の一歩手前。上位は厳しい'],
   ['十両','「関取」。大銀杏を結い、給料が出て、取組は15番'],['幕内','前頭。テレビで見る土俵'],['小結','三役のはじまり'],['関脇','大関とりを狙う地位'],['大関','横綱の一歩手前'],['横綱','最高位。綱を締めて土俵入り']];
 function showTut(){const S=tutList[tutI],hole=$('tutHole'),box=$('tutBox');$('tutText').textContent=S.t;
@@ -2253,7 +2289,7 @@ function nextBout(){if(!autoMode)SND.play('hyoshigi');
   if(B.day>=B.n){endBasho();return;}
   const rvTop=st.rival&&st.pos>=OZEKI&&(st.rival.pos||0)>=OZEKI,rvDay=rivalDay();
   B.opp=(st.rival&&B.day===rvDay&&!st.maezumo&&rivalSameDiv())?rivalOpp():genOpp(st.pos,B.used);
-  if(B.opp.rival&&rvTop&&st.pos>=YOKO&&st.rival.pos>=YOKO){B.kessen=B.w>=B.n-3;toast(B.kessen?Tj('千秋楽 結びの一番、横綱決戦！ 勝ったほうが優勝だ'):Tj('千秋楽 結びの一番、東西横綱の対決'));}B.used.push(B.opp.name);renderProfile();
+  if(B.opp.rival&&rvTop&&st.pos>=YOKO&&st.rival.pos>=YOKO){B.kessen=B.w>=B.n-3;toast(B.kessen?Tj('千秋楽 結びの一番、横綱決戦！ 勝ったほうが優勝だ'):Tj('千秋楽 結びの一番、東西横綱の対決'));}B.used.push(B.opp.name);renderProfile();$('pickTip').hidden=!(st.quick&&st.b===0);wantArt(B.opp.face&&B.opp.face.img);
   {const bb=$('bBasho');bb.textContent=yearOf(st)+Tj('年目 ')+BASHO[st.b%6];const sm=document.createElement('small');sm.textContent=MONTH[st.b%6]+Tj('月・')+VENUE[st.b%6]+(st.maezumo?Tj('・前相撲'):'');bb.append(sm);}
   $('bDay').textContent=dayLabel();
   setHoshi();setBoutInfo();renderBLog();renderStrats();
@@ -2615,7 +2651,7 @@ function endBasho(){
   else if(w>l&&old>=DSTART[2]&&Math.random()<.4&&!(st.taniCool>st.b))queueLife('tani_invite');
   if(spouse()){const R=st.rom;R.famMiss=R.famThis?0:(R.famMiss||0)+1;R.famThis=false;
     if(R.famMiss>=3){R.famMiss=0;addBuff(st,'power',-1,1,Tj('家庭がぎくしゃく'));addLog(Tj('相撲ばかりで家に帰れていない。妻が寂しそうだ……（次の場所で取組の力 −1。家族サービスで防げる）'));}}
-  if(st.school){if(endedIdx<2)queueLife('class');else{queueLife('graduate');st.school=false;}}
+  if(st.school){if(endedIdx<2){if(!(st.quick&&endedIdx===0))queueLife('class');}else{queueLife('graduate');st.school=false;}}
   if(st.inj>0&&!(B.kyu>=B.n)){for(const k in st.stats)st.stats[k]*=1-.01*st.inj;if(!B.kyu&&Math.random()<.3&&st.inj<3){st.injHeal=(st.injHeal||0)+3;st.inj++;addLog(Tj('けがを抱えたまま場所を戦い、')+(st.injPart||Tj('けが'))+Tj('が悪化した。'));}}
   st.tiredB=st.fat>=60?(st.tiredB||0)+1:0;if(st.tiredB>=2)addLog(Tj('疲れが抜けないまま場所を終えた（')+st.tiredB+Tj('場所連続）。けがに注意。'));
   const newBest=!wasMae&&p>(st.best||0)&&st.hist.length>1;st.newBest=newBest;
@@ -2648,9 +2684,9 @@ function endBasho(){
   persist();B=null;anim=null;fx=[];rcData={win:w>l,yusho,promo:p>old,hana:yusho||(p>old&&rank(p).div!==rank(old).div),body:pickBody(st),t0:performance.now()/1000};show('sResult');rc=makeCanvas($('rCv'),4/3);if(yusho)SND.play('fanfare',true);else if(p>old&&(old<JURYO)!==(p<JURYO)||p>=MAKU&&old<MAKU)SND.play('fanfare',false);else SND.play(w>l?'win':'lose');
 }
 /* full-body illustrations for the banzuke announcement and the yusho screen */
-const BODY={};for(const b of (window.AI_BODIES||[])){const im=new Image();im.src=b.src;BODY[b.id]={meta:b,img:im};}
-for(const c of (window.AI_CHARS||[])){const im=new Image();im.src=c.body;BODY['b_'+c.id]={meta:{id:'b_'+c.id,build:c.build,skin:c.skin,own:c.id,dark:c.darkBody,waist:c.waist,formal:c.formal},img:im};}
-for(const c of (window.AI_CAST||[]))c.bodies.forEach((u,i)=>{BODY['b_'+c.id+'_'+i]={meta:{id:'b_'+c.id+'_'+i,build:i===5?'yokozuna':c.build,skin:c.skin,own:c.id,dark:i<2,waist:.36},img:IMG(u)};});
+const BODY={};for(const b of (window.AI_BODIES||[])){BODY[b.id]={meta:b,img:IMG(b.src,7)};}
+for(const c of (window.AI_CHARS||[])){const im=IMG(c.body,7);BODY['b_'+c.id]={meta:{id:'b_'+c.id,build:c.build,skin:c.skin,own:c.id,dark:c.darkBody,waist:c.waist,formal:c.formal},img:im};}
+for(const c of (window.AI_CAST||[]))c.bodies.forEach((u,i)=>{BODY['b_'+c.id+'_'+i]={meta:{id:'b_'+c.id+'_'+i,build:i===5?'yokozuna':c.build,skin:c.skin,own:c.id,dark:i<2,waist:.36},img:IMG(u,i<2?3:4,c.id)};});
 function pickBody(s){const cid=s.face&&s.face.img;if(cid&&BODY['b_'+cid+'_0']){const k=s.pos>=YOKO?5:s.pos>=JURYO?4:(s.b<6?0:1);return 'b_'+cid+'_'+k;}
   const own=s.face&&s.face.img&&BODY['b_'+s.face.img];
   // only the rikishi's own body; below juryo it is shown only once art in black cotton exists
@@ -3071,11 +3107,17 @@ function retireSteps(s){const best=Math.max(s.best||0,s.pos),seki=best>=JURYO,R=
   // only rikishi who reached makuuchi may take a toshiyori name and stay on as oyakata
   const ch=best>=MAKU?[{l:Tj('親方として部屋に残る'),d:Tj('部屋の格が上がり、次の新弟子が育ちやすくなる'),path:'oyakata'}]
     :[{l:Tj('世話人として部屋に残る'),d:Tj('幕内に届かなかったので親方にはなれない。裏方として部屋を支える（部屋の格は半分）'),path:'sewanin'},
-      {l:Tj('故郷に帰る'),d:Tj('まわしを置いて、地元で第二の人生。ご祝儀 +300（部屋の格は上がらない）'),path:'kokyo'}];
+      {l:Tj('故郷に帰る'),d:s.hist.length?Tj('まわしを置いて、地元で第二の人生。次の新弟子に ご祝儀 +300（部屋の格は上がらない）'):Tj('まわしを置いて、地元で第二の人生（部屋の格は上がらない）'),path:'kokyo'}];
   if(R.stage==='married'&&R.kid)ch.push({l:Tj('息子を入門させる（二代目）'),d:Tj('父の血を引く新弟子が入門。能力と成長に父のボーナス'),path:'son'});
   if(s.tani)ch.push({l:Tj('ちゃんこ屋を開く'),d:Tj('タニマチの後押しで開店。毎日のログインご祝儀 +50（部屋の格は半分）'),path:'chanko'});
-  steps.push({title:Tj('これからの道'),name:Tj('第二の人生'),scene:'sum',text:Tj('まげを落とした頭が、少し涼しい。\nこれから、どの道を歩こう。'),choices:ch});
+  steps.push({title:Tj('これからの道'),name:Tj('第二の人生'),scene:'sum',text:Tj('まげを落とした頭が、少し涼しい。\nこれから、どの道を歩こう。')+leaveNote(s,ch.some(c=>c.path==='son')),choices:ch});
   return steps;}
+/* what disappears with him, said before it is too late */
+function leaveNote(s,son){const m=s.money||0,it=Object.values(s.items||{}).reduce((a,n)=>a+n,0);if(!m&&!it)return'';
+  return '\n\n'+Tj('※ 手元に残っているもの：')+[m?Tj('ご祝儀 ')+m:'',it?Tj('道具 ')+it+Tj('個'):''].filter(Boolean).join(Tj('・'))+'\n'+(son?Tj('「二代目」を選ぶと息子が受け継ぐ。ほかの道では消える。'):Tj('引退すると消える。'));}
+/* やっぱり続ける: offered at the press conference, before the topknot is cut */
+function retireCancel(){if(!RT)return;const s=RT.s,id=RT.id;RT=null;kScene='home';s.retiring=false;s.retireWhy=null;s.retireAsk=Math.max(s.retireAsk||0,s.b+6);$('kChoices').innerHTML='';saveRoster();toast(Tj('引退を取りやめた。まだまだ土俵に上がるぞ！'));
+  if(!s.basho&&!s.pendingKikyo&&s.lifeQ&&s.lifeQ.length){st=s;nextAfterEvent();}else play(id);}
 function flag2(s,k){return !!(s.flags&&s.flags[k]);}
 function openRetire(id){const s=roster.list[id];if(!s)return;if(autoGrow)autoStop();st=s;roster.active=id;s.retiring=true;saveRoster();
   RT={id,s,steps:retireSteps(s),i:0,t:0,face2:null};showRetireStep();}
@@ -3085,7 +3127,8 @@ function showRetireStep(){const S=RT.steps[RT.i],s=RT.s;kScene='retire';kStop=fa
   const box=$('kChoices');box.innerHTML='';$('kResult').hidden=true;shareKind=S.share?'retire':null;$('kShare').hidden=!shareKind;
   if(S.choices){$('kDone').hidden=true;for(const c of S.choices){const b=document.createElement('button');b.type='button';b.className='ghost';b.innerHTML='<b></b><br><small style="opacity:.75"></small>';b.querySelector('b').textContent=c.l;b.querySelector('small').textContent=c.d;
       b.addEventListener('click',()=>{const id=RT.id;RT=null;kScene='home';retire(id,c.path);});box.append(b);}}
-  else{$('kDone').hidden=false;$('kDone').textContent=S.btn||Tj('次へ');}
+  else{$('kDone').hidden=false;$('kDone').textContent=S.btn||Tj('次へ');
+    if(RT.i===0){$('kText').textContent+=leaveNote(s,!!(s.rom&&s.rom.stage==='married'&&s.rom.kid));const b=document.createElement('button');b.type='button';b.className='ghost';b.textContent=Tj('やっぱり続ける（引退しない）');b.addEventListener('click',retireCancel);box.append(b);}}
   $('kCv').style.aspectRatio='';if(cur!=='sKikyo')show('sKikyo');kCv=makeCanvas($('kCv'),220/400);kSnow=[];}
 function drawRetire(g,W,H,t,dt){if(!RT)return;const S=RT.steps[RT.i],s=RT.s;RT.t+=dt;const T=RT.t;
   const best=Math.max(s.best||0,s.pos),oi=best>=JURYO;
@@ -3126,12 +3169,13 @@ function drawRetire(g,W,H,t,dt){if(!RT)return;const S=RT.steps[RT.i],s=RT.s;RT.t
   g.fillStyle='rgba(239,226,196,.92)';g.fillRect(W*.62,H*.12,W*.33,H*.76);g.fillStyle='#2a2118';g.textAlign='center';
   g.font=Math.round(H*.13)+'px "Yuji Boku",serif';const nm=s.name;for(let i=0;i<nm.length;i++)g.fillText(nm[i],W*.785,H*(.28+i*.15));
   g.fillStyle='#7a1f1f';g.font='700 '+Math.round(H*.07)+'px "Zen Kaku Gothic New",sans-serif';g.fillText(rank(best).name.replace(/枚目$/,''),W*.785,H*.84);}
-function retire(id,path){const s=roster.list[id];if(!s)return;LOG('retire',rank(Math.max(s.best||0,s.pos)).name+'/'+(path||''));path=path||(Math.max(s.best||0,s.pos)>=MAKU?'oyakata':'sewanin');if(path==='oyakata'&&Math.max(s.best||0,s.pos)<MAKU)path='sewanin';const pts=Math.round(prestigeOf(s)*(path==='chanko'||path==='sewanin'?.5:path==='kokyo'?0:1));if(path==='kokyo')earn(300);
+function retire(id,path){const s=roster.list[id];if(!s)return;LOG('retire',rank(Math.max(s.best||0,s.pos)).name+'/'+(path||''));path=path||(Math.max(s.best||0,s.pos)>=MAKU?'oyakata':'sewanin');if(path==='oyakata'&&Math.max(s.best||0,s.pos)<MAKU)path='sewanin';const pts=Math.round(prestigeOf(s)*(path==='chanko'||path==='sewanin'?.5:path==='kokyo'?0:1));/* 故郷に帰る: the 300 waits in the stable for the next recruit (his own purse goes with him). Only after a basho, so entering and leaving cannot be farmed */
+  const gift=path==='kokyo'&&s.hist.length?300:0;
   roster.hall.push({name:s.name,face:s.face,best:bestRankName(s),bestPos:Math.max(s.best||0,s.pos),makuYusho:s.makuYusho,yusho:s.yusho,w:totalWins(s),l:s.hist.reduce((a,h)=>a+h.l-(h.kyu||0),0),age:ageOf(s),years:yearOf(s),oicho:Math.max(s.best||0,s.pos)>=JURYO,path:{oyakata:Tj('親方'),son:Tj('二代目を送り出す'),chanko:Tj('ちゃんこ屋の店主'),sewanin:Tj('世話人'),kokyo:Tj('故郷へ')}[path]});
   const married=s.rom&&s.rom.stage==='married';if(path==='son'){const fb=Math.max(s.best||0,s.pos),top=Object.keys(s.stats).sort((a,b)=>s.stats[b]-s.stats[a])[0];
     roster.heir={money:s.money||0,items:s.items||{},name:s.name,best:fb,bestName:rank(fb).name,stat:top,height:s.height,mom:s.rom&&s.rom.pid,home:s.home,makuYusho:s.makuYusho||0};}if(path==='chanko')roster.shops=(roster.shops||0)+1;
   const bonusP=path==='kokyo'?0:(s.flags&&s.flags.oyakoko?3:0)+(married?3:0)+(s.weddingPrestige||0);roster.prestige=(roster.prestige||0)+pts+bonusP;delete roster.list[id];if(roster.active===id)roster.active=null;if(st&&st.id===id)st=null;
-  checkAchStable();saveRoster();toast(path==='chanko'?s.name+Tj(' がちゃんこ屋を開いた。毎日のご祝儀 +50・部屋の格 +')+pts:path==='kokyo'?s.name+Tj(' は故郷に帰った。ご祝儀 +300'):s.name+(path==='oyakata'?Tj(' が親方に。'):path==='sewanin'?Tj(' が世話人に。'):Tj(' が引退。'))+Tj('部屋の格 +')+(pts+bonusP)+Tj('（新弟子の成長 +')+Math.round(prestigeBonus()*100)+'%）');
+  roster.money=(roster.money||0)+gift;checkAchStable();saveRoster();toast(path==='chanko'?s.name+Tj(' がちゃんこ屋を開いた。毎日のご祝儀 +50・部屋の格 +')+pts:path==='kokyo'?s.name+(gift?Tj(' は故郷に帰った。次の新弟子に ご祝儀 +300'):Tj(' は故郷に帰った。')):s.name+(path==='oyakata'?Tj(' が親方に。'):path==='sewanin'?Tj(' が世話人に。'):Tj(' が引退。'))+Tj('部屋の格 +')+(pts+bonusP)+Tj('（新弟子の成長 +')+Math.round(prestigeBonus()*100)+'%）');
   if(path==='son')openCreate();else renderTitle();}
 function checkAchStable(){for(const a of ACH){if(roster.ach[a.id])continue;if((a.id==='oyakata'||a.id==='hall3')&&a.c()){roster.ach[a.id]=Date.now();addMoney(a.r);}}}
 
@@ -3514,7 +3558,7 @@ function openLife(item){
   const tall=!!((kW&&kW.pid&&kScene!=='tani')||(kT&&kScene==='tani'));$('kCv').style.aspectRatio=tall?'400/300':'';
   show('sKikyo');kCv=makeCanvas($('kCv'),tall?300/400:220/400);kSnow=[];
 }
-function nextAfterEvent(){if(RT){retireNext();return;}if(st&&st.retiring){st.lifeQ=[];persist();openRetire(st.id);return;}if(st&&st.lifeQ&&st.lifeQ.length){openLife(st.lifeQ.shift());persist();}else renderHome();}
+function nextAfterEvent(){if(RT){retireNext();return;}if(st&&st.retiring){persist();openRetire(st.id);return;}if(st&&st.lifeQ&&st.lifeQ.length){openLife(st.lifeQ.shift());persist();}else renderHome();}
 function drawLifeScene(g,W,H,t,dt){
   if(kScene==='rival'){const bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#0d1022');bg.addColorStop(1,'#3a2a3e');g.fillStyle=bg;g.fillRect(0,0,W,H);
     softSpot(g,W/2,H*.5,W*.5,'255,200,140',.18);const S2=H*.62,R=st.rival;
@@ -3634,7 +3678,7 @@ const gachaBack=()=>{if(gachaFrom==='sHome'&&st)renderHome();else renderTitle();
 $('randName').addEventListener('click',()=>{$('nameIn').value=pick(NAMES);}); // only the name: the chosen hometown stays
 $('faceRand').addEventListener('click',()=>{draftFace=randAiFace();buildAiPick();buildFaceOpts();facePop=1;});
 $('modeAi').addEventListener('click',()=>setFaceMode('ai'));$('modeParts').addEventListener('click',()=>setFaceMode('parts'));
-$('enterBtn').addEventListener('click',enter);
+$('enterBtn').addEventListener('click',()=>enter());
 // quick start: everything on おまかせ (the create screen fills in a random name, face and hometown), straight into the game
 /* ホーム画面に追加: after the 3rd basho, once per device, unless it already runs as an app. Android Chrome gets the real install
    prompt; iPhone Safari gets the steps; in-app browsers (LINE, X, Instagram...) are told to open the game in Safari / Chrome first */
@@ -3657,7 +3701,7 @@ $('redoBtn').addEventListener('click',()=>{const b=$('redoBtn');if(!b.classList.
   if(!st||st.b!==0||st.hist.length)return;const s=st;LOG('redo',Math.round((Date.now()-(parseInt(String(s.id).slice(1,9),36)||Date.now()))/1000)+'秒');
   roster.money=(roster.money||0)+Math.max(0,(s.money||0)-300);if(s.items&&Object.keys(s.items).length)roster.itemPool=Object.assign(roster.itemPool||{},s.items);
   delete roster.list[s.id];if(roster.active===s.id)roster.active=null;st=null;saveRoster();openCreate();});
-$('quickBtn').addEventListener('click',()=>{if($('newBtn').disabled)return;LOG('create','quick');openCreate(true);enter();});
+$('quickBtn').addEventListener('click',()=>{LOG('create','quick');openCreate(true);enter(true);});
 $('bashoBtn').addEventListener('click',startBasho);
 $('toTitle').addEventListener('click',()=>{persist();renderTitle();});
 try{history.replaceState({scr:'base'},'');history.pushState({scr:'sTitle'},'');}catch(e){}
@@ -3812,7 +3856,7 @@ function bgmPrevUI(){const p=SND.previewing();for(const b of document.querySelec
 $('sndOn').addEventListener('change',e=>{const c=SND.cfg();c.on=e.target.checked;SND.save(c);sndUI();});
 for(const [id,k] of [['sndBgm','bgm'],['sndSfx','sfx']])$(id).addEventListener('input',e=>{const c=SND.cfg();c[k]=+e.target.value;SND.save(c);if(k==='sfx')SND.play('pluck');});
 $('tutNext').addEventListener('click',()=>{if(tutI<tutList.length-1){tutI++;showTut();}else{LOG('tut','done');endTut();}});
-$('tutSkip').addEventListener('click',()=>{LOG('tut','skip:'+(tutI+1));endTut();});$('tutBtn').addEventListener('click',startTut);
+$('tutSkip').addEventListener('click',()=>{LOG('tut','skip:'+(tutI+1));endTut();});$('tutBtn').addEventListener('click',()=>startTut(true));
 addEventListener('resize',()=>{if(!$('tut').hidden)showTut();});
 $('autoOff').addEventListener('click',()=>autoStop(Tj('オート成長を止めました')));
 $('autoChk').addEventListener('change',e=>{autoMode=e.target.checked;
@@ -3842,6 +3886,7 @@ setInterval(()=>{try{if(!st)return;const R=st.rom||{},key=(R.stage||'')+'/'+(R.p
   setInterval(()=>{if(want&&safe())return go();if(Date.now()-lastCheck>5*60e3)check();bar.hidden=!(ready&&!dismissed&&cur!=='sCreate'&&$('tut').hidden);},700);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check();});}
 try{const rid=sessionStorage.getItem('sumo-rpg-resume');if(rid){sessionStorage.removeItem('sumo-rpg-resume');if(roster.list[rid])play(rid);}}catch(e){}
+if(window.__want&&cur==='sTitle'){const b=$(window.__want);window.__want=null;if(b&&!b.hidden)b.click();}
 })();
 </script>
 </body>

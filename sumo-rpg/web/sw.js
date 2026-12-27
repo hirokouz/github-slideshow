@@ -1,6 +1,6 @@
 /* 横綱への道 service worker: network first, so players always get the latest game when online;
    a copy of each file is kept so the game still opens without a connection (e.g. the Android app on a train). */
-const CACHE = 'ykz-v1';
+const CACHE = 'ykz-v2';
 self.addEventListener('install', e => { self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
