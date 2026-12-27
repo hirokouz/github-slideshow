@@ -24,8 +24,12 @@ def fetch(path):
         open(dst,'wb').write(data)
     return dst
 
-runpy.run_path(os.path.join(ROOT,'tools','make_index.py'))
-html=open(os.path.join(ROOT,'index.html'),encoding='utf-8').read()
+runpy.run_path(os.path.join(ROOT,'tools','build_web.py'))  # start from the public release: same game, art split into files
+WEB=os.path.join(ROOT,'web')
+html=open(os.path.join(WEB,'index.html'),encoding='utf-8').read()
+ver=open(os.path.join(WEB,'version.txt')).read().strip()
+assert html.count("'"+ver+"'")==1;html=html.replace("'"+ver+"'","'__BUILD__'")  # no update check there
+html,n=re.subn(r'<link rel="manifest"[^>]*>\n?','',html);assert n==1,n
 shutil.rmtree(OUT,ignore_errors=True);os.makedirs(os.path.join(OUT,'fonts'))
 
 # every character the game shows, plus JIS level 1 kanji for ring names the player types
@@ -47,16 +51,16 @@ for p in LICENSES:shutil.copy(fetch(p),os.path.join(OUT,'fonts',p.split('/')[1]+
 html,n=re.subn(r'<link [^>]*https://fonts\.(?:googleapis|gstatic)\.com[^>]*>\n?','',html);assert n==3,n
 html,n=re.subn(r"\{const l=document\.createElement\('link'\);l\.rel='stylesheet';l\.href='https://fonts\.googleapis\.com[^']*';document\.head\.append\(l\);\}",'',html);assert n==1,n
 html=html.replace('<style>','<style>\n'+face,1)
-html=html.replace('<meta name="claude:viewport-fit-sides" content="cover">\n','')
 html,n=re.subn(r'\?from=share','?from=meguring_share',html);assert n>=2,n  # links shared from this copy are counted apart
 assert 'fonts.g' not in html
 open(os.path.join(OUT,'index.html'),'w',encoding='utf-8').write(html)
-for f in sorted(set(re.findall(r'["\'(]([\w-]+\.(?:js|webp))(?:\?v=[0-9a-f]+)?["\')]',html))):
-    src=os.path.join(ROOT,f)
-    if os.path.exists(src):shutil.copy(src,os.path.join(OUT,f))
-shutil.copytree(os.path.join(ROOT,'bgm'),os.path.join(OUT,'bgm'))
+for f in ['faces.js','cast.js','women.js','tani.js','en.js','en2.js','title.webp','favicon.png','apple-touch-icon.png']:shutil.copy(os.path.join(WEB,f),os.path.join(OUT,f))
+for d in ['art','shots','bgm']:shutil.copytree(os.path.join(WEB,d),os.path.join(OUT,d))
 z=os.path.join(ROOT,'yokozuna-meguring.zip')
 with zipfile.ZipFile(z,'w',zipfile.ZIP_DEFLATED) as zz:
     for dp,dn,fn in os.walk(OUT):
         for f in sorted(fn):full=os.path.join(dp,f);zz.write(full,os.path.relpath(full,OUT))
 print('built',z,round(os.path.getsize(z)/1e6,1),'MB')
+n=sum(len(f) for _,_,f in os.walk(OUT));pics=sum(f.endswith(('.jpg','.png','.webp')) for _,_,fs in os.walk(OUT) for f in fs)
+assert n<=2000 and pics<=1200 and os.path.getsize(z)<350e6,(n,pics)  # limits of the site, 2026-12
+print(n,'files,',pics,'pictures')
