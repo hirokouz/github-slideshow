@@ -433,6 +433,7 @@ body.mashlock label.auto,body.mashlock .fixrow{pointer-events:none;opacity:.5}
 .hrec .hm{margin-left:auto;font-size:12px;color:var(--kin);flex:none}
 .recseg{display:grid;grid-template-columns:repeat(2,1fr);gap:4px}.recseg button{padding:7px 4px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--shiro);font-size:13px;font-weight:700}.recseg button.on{background:var(--kin);color:#2a1700;border-color:var(--kin)}
 .heirnote{margin:0;font-size:12.5px;font-weight:700;color:#7a1f1f;background:linear-gradient(90deg,rgba(226,176,74,.35),rgba(226,176,74,0));padding:4px 8px;border-left:3px solid #c9932c;border-radius:2px}
+.kshot{width:min(62%,240px);aspect-ratio:1;justify-self:center;border-radius:10px;background:#1a1430;border:1px solid rgba(226,176,74,.5);cursor:pointer}.kshot:not([src]){opacity:.5}
 .shbox{display:grid;gap:10px}.shbox img{width:100%;aspect-ratio:1;border-radius:10px;display:block;background:#1a1430;border:1px solid rgba(226,176,74,.5)}.shbox p.muted{font-size:12.5px;margin:0}
 .xfer{display:grid;gap:8px;margin-top:10px}.xfer p.muted{font-size:12.5px;margin:0}.xfer .label{margin:4px 0 0}.xrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}.xrow button{font-size:13px;padding:10px 6px}
 #xIn{width:100%;box-sizing:border-box;font-size:12px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--shiro);padding:8px;resize:vertical;font-family:ui-monospace,monospace}
@@ -762,6 +763,7 @@ body.mashlock label.auto,body.mashlock .fixrow{pointer-events:none;opacity:.5}
     <div class="washi" style="display:grid;gap:6px"><p class="label" id="kEvName"></p><p id="kText" style="font-size:14px"></p></div>
     <div class="kchoices" id="kChoices"></div>
     <div id="kResult" class="panel" hidden><p id="kResText" style="font-size:14px"></p><p id="kFx" style="font-size:12px;color:var(--kin)"></p></div>
+    <img class="kshot" id="kShot" alt="シェア用の画像" hidden>
     <button class="ghost" id="kShare" hidden>この記録をシェアする</button>
     <button class="primary" id="kDone" hidden>新年、部屋に戻る</button>
   </section>
@@ -958,13 +960,25 @@ async function shareCard(k,s){
   const cta=(EN?'Can you make Yokozuna?':'あなたは綱を締められるか')+'  ▶ yokozuna-sumo.pages.dev';g.textAlign='right';g.font='700 25px '+goth;g.fillStyle='rgba(255,246,228,.92)';g.fillText(cta,W-36,fy2+(H-fy2)/2);
   g.textBaseline='alphabetic';
   return new Promise(r=>c.toBlob(r,'image/jpeg',.9));}
-let SH=null;
-async function doShare(){const k=shareKind;if(!k||!st)return;const s=st,text=shareMsg(k,s);
-  openSheet('share',Tj('記録をシェア'));const im=$('shImg');im.removeAttribute('src');$('shNote').textContent=Tj('画像をつくっています…');$('shGo').hidden=true;
+let SH=null,shareRun=0;
+/* draw the picture for this moment into SH; null when a newer request has started meanwhile */
+async function makeShare(k,s){const run=++shareRun,text=shareMsg(k,s);
   let blob=null;try{blob=await shareCard(k,s);}catch(e){}
+  if(run!==shareRun)return null;
   if(SH&&SH.url)URL.revokeObjectURL(SH.url);
   const file=blob?new File([blob],'yokozuna-'+k+'.jpg',{type:'image/jpeg'}):null,canFile=!!(file&&navigator.canShare&&navigator.canShare({files:[file]}));
-  SH={k,text,file,canFile,url:blob?URL.createObjectURL(blob):null};if(SH.url)im.src=SH.url;
+  return SH={k,s,text,file,canFile,url:blob?URL.createObjectURL(blob):null};}
+/* after a promotion or a title the picture is already on the screen (not while auto-grow runs past it) */
+async function previewShare(){const k=shareKind,im=$('kShot');SH=null;im.removeAttribute('src');im.hidden=!k||k==='retire'||autoGrow;if(im.hidden){$('kShare').textContent=Tj('この記録をシェアする');return;}
+  $('kShare').textContent=Tj('シェアする');const x=await makeShare(k,st);if(!x)return;if(x.url)im.src=x.url;else im.hidden=true;}
+const SHARE_TAP={juryo:'十両',nyumaku:'新入幕',ozeki:'大関',yokozuna:'横綱',yusho:'優勝',retire:'引退'};
+async function doShare(){const k=shareKind;if(!k||!st)return;const s=st;
+  LOG('life','シェアを押した/1:'+SHARE_TAP[k]);// the press itself; ev 'share' counts only what was really shared, saved or sent to X
+  const ready=SH&&SH.url&&SH.k===k&&SH.s===s;
+  if(ready&&SH.canFile&&!$('kShot').hidden){shareGo();return;}// the picture is in front of the player: go straight to the phone's share sheet
+  openSheet('share',Tj('記録をシェア'));const im=$('shImg');im.removeAttribute('src');$('shNote').textContent=Tj('画像をつくっています…');$('shGo').hidden=true;
+  if(!ready&&!await makeShare(k,s))return;
+  const {canFile}=SH;if(SH.url)im.src=SH.url;
   $('shGo').hidden=!(canFile||navigator.share);$('shGo').textContent=canFile?Tj('画像つきでシェア'):Tj('シェアする');$('shSave').disabled=!SH.url;
   $('shNote').textContent=canFile?Tj('この画像と文章を、LINE・X・Instagram などに送れます。'):Tj('画像を保存して、X などの投稿に添えてください。');}
 function shareGo(){if(!SH)return;const {k,text,file,canFile}=SH;
@@ -3231,7 +3245,7 @@ function openRetire(id){const s=roster.list[id];if(!s)return;if(autoGrow)autoSto
 function retireNext(){if(!RT)return;if(RT.i<RT.steps.length-1){RT.i++;showRetireStep();}}
 function showRetireStep(){const S=RT.steps[RT.i],s=RT.s;kScene='retire';kStop=false;RT.t=0;RT.snip=false;RT.hair=[];SND.sync();
   $('kTitle').textContent=S.title;$('kWhen').textContent=ageOf(s)+Tj('歳　')+(S.n?S.n+' / '+S.of:'');$('kEvName').textContent=S.name;$('kText').textContent=S.text;
-  const box=$('kChoices');box.innerHTML='';$('kResult').hidden=true;shareKind=S.share?'retire':null;$('kShare').hidden=!shareKind;
+  const box=$('kChoices');box.innerHTML='';$('kResult').hidden=true;shareKind=S.share?'retire':null;$('kShot').hidden=true;$('kShare').textContent=Tj('この記録をシェアする');$('kShare').hidden=!shareKind;
   if(S.choices){$('kDone').hidden=true;for(const c of S.choices){const b=document.createElement('button');b.type='button';b.className='ghost';b.innerHTML='<b></b><br><small style="opacity:.75"></small>';b.querySelector('b').textContent=c.l;b.querySelector('small').textContent=c.d;
       b.addEventListener('click',()=>{const id=RT.id;RT=null;kScene='home';retire(id,c.path);});box.append(b);}}
   else{$('kDone').hidden=false;$('kDone').textContent=S.btn||Tj('次へ');
@@ -3658,9 +3672,9 @@ function openLife(item){
   $('kWhen').textContent=yearOf(s)+Tj('年目　')+ageOf(s)+Tj('歳');$('kTitle').textContent=ev.kt?ev.kt:ev.scene==='tani'?Tj('後援者'):ev.scene==='school'?Tj('相撲教習所'):ev.scene==='wedding'?Tj('結婚披露宴'):ev.scene==='baby'?Tj('家族'):ev.scene==='juryo'?Tj('関取昇進'):ev.scene==='oyakata'?Tj('進退'):Tj('恋と土俵');
   $('kEvName').textContent=ev.t;$('kText').textContent=ev.text;
   const box=$('kChoices');box.innerHTML='';$('kResult').hidden=true;$('kDone').hidden=true;$('kDone').textContent=Tj('部屋に戻る');
-  shareKind={juryo:'juryo',nyumaku:'nyumaku',ozeki_up:'ozeki',yokozuna_up:'yokozuna',yusho_party:'yusho'}[item.kind]||null;$('kShare').hidden=true;
+  shareKind={juryo:'juryo',nyumaku:'nyumaku',ozeki_up:'ozeki',yokozuna_up:'yokozuna',yusho_party:'yusho'}[item.kind]||null;$('kShare').hidden=$('kShot').hidden=true;
   for(const c of ev.ch){const b=document.createElement('button');b.type='button';b.className='ghost';b.textContent=c.l;
-    b.addEventListener('click',()=>{SND.play('pluck');LOG('life',item.kind+(item.kind==='congrat'?':'+String(item.pid||'').split(':')[1]:'')+'/'+(ev.ch.indexOf(c)+1)+':'+String(c.l).replace(/[「」]/g,'').slice(0,26));const a0=st.rom?st.rom.aff:0,r0=relSnap();let [story,fx]=c.f();fx=(fx||'')+heartbreak(r0);box.innerHTML='';if(kT&&ev.tw&&ev.tw.after)kT.show=ev.tw.after();if(kW&&ev.w){if(ev.w.after)kW.e=ev.w.after(a0);if(ev.w.afterLook)kW.look=ev.w.afterLook();}$('kResText').textContent=story;$('kFx').textContent=fx;$('kResult').hidden=false;$('kDone').hidden=false;$('kShare').hidden=!shareKind;
+    b.addEventListener('click',()=>{SND.play('pluck');LOG('life',item.kind+(item.kind==='congrat'?':'+String(item.pid||'').split(':')[1]:'')+'/'+(ev.ch.indexOf(c)+1)+':'+String(c.l).replace(/[「」]/g,'').slice(0,26));const a0=st.rom?st.rom.aff:0,r0=relSnap();let [story,fx]=c.f();fx=(fx||'')+heartbreak(r0);box.innerHTML='';if(kT&&ev.tw&&ev.tw.after)kT.show=ev.tw.after();if(kW&&ev.w){if(ev.w.after)kW.e=ev.w.after(a0);if(ev.w.afterLook)kW.look=ev.w.afterLook();}$('kResText').textContent=story;$('kFx').textContent=fx;$('kResult').hidden=false;$('kDone').hidden=false;$('kShare').hidden=!shareKind;previewShare();
       if(s.lateReturn){s.used=1;s.lateReturn=false;}addLog(ev.t+'：'+story);checkAch();persist();if(s.retiring)$('kDone').textContent=Tj('引退会見へ');});box.append(b);}
   const tall=!!((kW&&kW.pid&&kScene!=='tani')||(kT&&kScene==='tani'));$('kCv').style.aspectRatio=tall?'400/300':'';
   show('sKikyo');kCv=makeCanvas($('kCv'),tall?300/400:220/400);kSnow=[];
@@ -3724,7 +3738,7 @@ function drawLifeScene(g,W,H,t,dt){
 }
 let kCv=null,kSnow=[],kEv=null;
 function openKikyo(){
-  kScene='home';kMark=null;kW=null;kT=null;kStop=false;shareKind=null;$('kShare').hidden=true;$('kDone').textContent=Tj('新年、部屋に戻る');const s=st;kEv=pickEvent(s);s.seenEv.push(kEv.id);persist();
+  kScene='home';kMark=null;kW=null;kT=null;kStop=false;shareKind=null;$('kShare').hidden=$('kShot').hidden=true;$('kDone').textContent=Tj('新年、部屋に戻る');const s=st;kEv=pickEvent(s);s.seenEv.push(kEv.id);persist();
   $('kWhen').textContent=Math.max(1,yearOf(s)-1)+Tj('年目の年の瀬　')+ageOf(s)+Tj('歳');
   $('kTitle').textContent=s.home+Tj('へ帰省');
   $('kEvName').textContent=kEv.t;$('kText').textContent=kEv.text(s);
@@ -3836,7 +3850,7 @@ $('ring').addEventListener('pointerdown',()=>{if(anim&&anim.phase==='tachi')tach
 $('nextBtn').addEventListener('click',nextBout);
 $('backHome').addEventListener('click',()=>{rcData=null;if(st&&st.pendingKikyo)openKikyo();else nextAfterEvent();});
 $('kDone').addEventListener('click',()=>nextAfterEvent());
-$('kShare').addEventListener('click',()=>{SND.play('pluck');doShare();});
+for(const id of ['kShare','kShot'])$(id).addEventListener('click',()=>{SND.play('pluck');doShare();});
 $('shGo').addEventListener('click',shareGo);$('shSave').addEventListener('click',shareSave);$('shX').addEventListener('click',shareX);
 $('sheetX').addEventListener('click',closeSheet);$('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet();});
 addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet();});

@@ -67,6 +67,14 @@ const TESTS={
     const p=active(await v.roster());must(p&&p.name===name,'診断は「'+name+'」、入門は「'+(p&&p.name)+'」');
     const src=await v.pg.evaluate(()=>localStorage.getItem('ykz-src'));must(src==='x_check_shikona','流入元が '+src);
     clean(v);return name;}finally{await v.close();}},
+  async '昇進と優勝の画面に画像が出て、シェアできる'(b,srv){const s=JSON.parse(fs.readFileSync(FIX,'utf8')),o=active(s),v=await visitor(b,srv);o.pos=75;o.best=75;o.lifeQ=['juryo','yusho_party'].map(kind=>({kind}));o.pendingKikyo=false;try{
+    await v.pg.addInitScript(([k,x])=>{localStorage.setItem(k,x);window.__sent=[];navigator.canShare=()=>true;navigator.share=async d=>{window.__sent.push(d.files?d.files[0].size:0);};},[ROSTER,JSON.stringify(s)]);
+    await v.pg.goto(srv.url+'/');await resume(v,o);await v.pg.evaluate(()=>document.getElementById('backHome').click());// the way from a result to the next event
+    for(let i=1;i<=2;i++){await v.pg.waitForSelector('#sKikyo:not([hidden]) #kChoices button',{timeout:5000});must(await v.pg.isHidden('#kShot'),'選ぶ前から画像が出ている');
+      await v.pg.click('#kChoices button');await v.pg.waitForFunction(()=>{const x=document.getElementById('kShot');return !x.hidden&&x.src&&x.naturalWidth===1080;},null,{timeout:15000}).catch(()=>{throw new Error(i+'つ目の画面に画像が出ない');});
+      if(process.env.SHOT)await v.pg.screenshot({path:process.env.SHOT+i+'.png',fullPage:true});
+      await v.pg.click('#kShare');await v.pg.waitForTimeout(200);const sent=await v.pg.evaluate(()=>window.__sent);must(sent.length===i&&sent[i-1]>2e4,'ボタンを押しても画像が渡らない');await v.pg.click('#kDone');}
+    clean(v);}finally{await v.close();}},
   async '無料ゲームサイト用のページが動き、外部と通信しない'(b,srv,d){const v=await visitor(b,srv);try{
     await v.pg.goto(srv.url+'/embed');await v.pg.waitForSelector('#quickBtn:not(.booting)',{timeout:15000});await v.pg.click('#quickBtn');await v.pg.waitForSelector('#sBout:not([hidden])',{timeout:10000});
     must(!v.outside.size,'通信しようとした先：'+[...v.outside].join('、'));must(!/<body[\s>]/i.test(read(d,'embed.html')),'body タグがある（アクセス解析が自動で付く）');must(/\/embed\n\s+Content-Security-Policy/.test(read(d,'_headers')),'_headers に /embed の通信制限がない');

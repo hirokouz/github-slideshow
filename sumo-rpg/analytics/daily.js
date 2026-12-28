@@ -10,6 +10,7 @@ async () => {
     直近7日: await q(`${p} SELECT ${cols} FROM p WHERE d0 >= ${d(6)}`), その前の28日: await q(`${p} SELECT ${cols} FROM p WHERE d0 BETWEEN ${d(34)} AND ${d(7)}`),
     流入元別7日: await q(`${p} SELECT src, COUNT(*) 来た, SUM(s) 入門 FROM p WHERE d0 >= ${d(6)} GROUP BY src ORDER BY 2 DESC`),
     最初の画面の改善: await q(`${p} SELECT COUNT(*) 来た, SUM(s) 入門 FROM p WHERE src LIKE 'kokoshinro%' AND d0 >= '2026-12-28'`),
+    シェアの改善: await q(`SELECT COUNT(DISTINCT CASE WHEN ev='promo' THEN vid END) 昇進した端末, COUNT(DISTINCT CASE WHEN detail LIKE 'シェアを押した%' THEN vid END) 押した端末, COUNT(DISTINCT CASE WHEN ev='share' THEN vid END) シェアした端末 FROM events WHERE vid IN (${good}) AND day >= '2026-12-29'`), // 9番の公開日に合わせる
     四股名メーカー7日: await q(`SELECT ev, COUNT(DISTINCT vid) n FROM events WHERE src LIKE 'shikona_page%' AND vid IN (${good}) AND day >= ${d(6)} GROUP BY ev`),
     エラー2日: await q(`SELECT day, detail, COUNT(*) n, COUNT(DISTINCT vid) 端末 FROM events WHERE ev='err' AND day >= ${d(1)} GROUP BY day, detail`) };
 }
