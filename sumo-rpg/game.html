@@ -70,7 +70,7 @@ p{margin:0;line-height:1.75}
 @keyframes ldspin{to{transform:rotate(360deg)}}
 .logo{font-family:var(--f-brush);font-size:clamp(60px,19vw,92px);line-height:1;color:var(--shiro);text-shadow:0 0 34px rgba(226,176,74,.35)}
 .logo .sub{display:block;font-family:var(--f-mincho);font-weight:800;font-size:12px;letter-spacing:.5em;color:var(--kin);margin-bottom:12px;text-shadow:none}
-#heroCv{width:100%;max-width:440px;aspect-ratio:3/2;display:block;border-radius:10px;background:url("title.webp") center/cover no-repeat}
+#heroCv{width:100%;max-width:440px;aspect-ratio:3/2;display:block;border-radius:10px;background:url("title.webp") center/cover no-repeat,url("data:image/webp;base64,UklGRhwBAABXRUJQVlA4IBABAABwBgCdASocABMAPt1cqU6opKOiMBgIARAbiWwAnTKEe0rgsVmLYEMWBaa81rUeUd0P9gAvPP5JtgtlwegA/gMuN735UYfQec9NQsOszYGctW1QdNZWe5AfEF23a2xLJskoCxyynbN7dCmxkXytSM8FfexwXnrdt/R0/CYJaY5whO8G4ZXUp39MN71xNGQAsOVVky9Cmw5x7mvALlWkFDKcXhJK5M4Qr/yDW5bCApb68/axK0DZ+zx3bAmeW8VppKvpnFU475NFSOiiqSALH/z0bY8PinfjNt50rlCBj9eJ6BKwku3hhA5u5z6oUvjqDus6mQmfgfMgb4RLbOL1Y7Nq2C+gCIgK/7hcjz+aXLKAAA==") center/cover no-repeat}
 
 /* create */
 input[type=text]{width:100%;box-sizing:border-box;background:#fffaf0;color:var(--sumi);border:1.5px solid var(--sumi);border-radius:6px;padding:10px 14px;font-size:26px;font-family:var(--f-brush)}
@@ -1324,8 +1324,11 @@ function poseIndex(P){const f=P.fall||0,lean=P.lean||0,c=P.crouch||0,arm=Math.ma
   if(P.charge)return 2;if(P.throw)return 8;if(P.grip)return P.brace?9:7;if(arm>1.08)return 3;return 4;}
 /* a pose still loading: borrow the same pose from a rikishi who already has it, rather than drop to the plain drawn figure */
 function poseStandIn(i){for(const id of castIds()){const p=AIF[id]&&AIF[id].poses;if(p)for(const k of ['slim','mid','seki']){const im=p[k]&&okImg(p[k][i]);if(im)return im;}}return null;}
+/* the moment before any bout art has arrived: a dim shape in the right place (the old drawn figures must not flash up) */
+function waitRikishi(g,x,y,u,dir,i){const h=u*(i===0?2.4:1.75);g.save();g.translate(x,y);g.scale(dir,1);g.fillStyle='rgba(40,20,5,.28)';g.beginPath();g.ellipse(0,0,u*.8,u*.12,0,0,6.283);g.fill();
+  g.fillStyle='rgba(16,12,28,.55)';g.beginPath();g.ellipse(0,-h*.4,u*.55,h*.4,0,0,6.283);g.fill();g.beginPath();g.arc(u*(i===0?0:.3),-h*.88,u*.24,0,6.283);g.fill();g.restore();}
 function drawPoseSprite(g,x,y,u,dir,P,L){
-  let i=poseIndex(P);if(i>=L.poses.length)i=i===9?5:4;const im=okImg(L.poses[i])||poseStandIn(i);if(!im)return false;
+  let i=poseIndex(P);if(i>=L.poses.length)i=i===9?5:4;const im=okImg(L.poses[i])||poseStandIn(i);if(!im){waitRikishi(g,x,y,u,dir,i);return true;}
   const Hs=u*2.75*(L.poseH[i]||1),Ws=Hs*im.naturalWidth/im.naturalHeight,f=P.fall||0,lift=(f>.6&&f<1.2)?(P.lift||0):Math.max(0,P.lift||0)*(f>.6?0:1);
   g.save();g.translate(x,y);g.fillStyle='rgba(40,20,5,.28)';g.beginPath();g.ellipse(0,0,Ws*.42,u*.12,0,0,6.283);g.fill();
   g.translate(0,-lift*u);if(i===5&&f<0)g.rotate(f*.8*dir);g.scale(dir,1);
@@ -1431,6 +1434,8 @@ const WIMG={};function fillWIMG(){for(const pid in (window.AI_WOMEN||{})){if(WIM
 const okImg=im=>im&&im.complete&&im.naturalWidth>0?im:null;
 function wImg(pid,kind,key){const o=WIMG[pid];return o?okImg(o[kind][key])||(kind==='exprs'?okImg(o.exprs.normal):null):null;}
 const EXMAP={blink:'blink',sleep:'blink',happy:'happy',win:'happy',lose:'lose',strain:'strain',surprise:'surprise',normal:'normal'};
+/* a registered rikishi: his portrait is a plain shape while it loads */
+const castFace=F=>!!(F&&F.img&&AIF[F.img]&&AIF[F.img].meta.cast);
 function aiReady(F){const o=F&&F.img&&AIF[F.img];return o&&o.img.complete&&o.img.naturalWidth>0?o:null;}
 const ZAN_F=new WeakSet(); // throwaway face copies that must be drawn with zanbara hair
 // the title list draws a first-year rikishi with zanbara: mark a copy, never the rikishi's own face object
@@ -1801,7 +1806,7 @@ function openSheet(k,title){const sh=$('sheet');sh.hidden=false;sh.querySelector
 function closeSheet(){const sh=$('sheet');if(sh)sh.hidden=true;if(SND.previewing()){SND.preview(null);bgmPrevK=null;bgmPrevUI();}}
 
 /* ---------- title ---------- */
-let hero=null;const HERO_FACES=[randFace(),randFace()];
+let hero=null;
 let titleWait=0;
 function castArtReady(){for(const id of castIds()){const o=AIF[id];if(!o||!okImg(o.img))return false;for(const h in (o.faces||{}))if(!okImg(o.faces[h]))return false;}return true;}
 function refreshTitleFaces(){
@@ -1864,52 +1869,9 @@ function renderTitle(){
   {const d=roster.loginDays||0,shops=roster.shops||0,nx=((d+1)%7===0?500:100)+50*shops;$('tLogin').textContent=d?Tj('ログイン')+d+Tj('日目。明日のログインボーナスは ご祝儀 +')+nx+((d+1)%7===0?Tj('（7日目の大入り！）'):''):'';}
   show('sTitle');hero=heroCanvas();
 }
-/* title: a commemorative group photo of the cast in their kesho-mawashi */
-/* title key visual: night Kokugikan, spotlight on the dohyo; one featured rikishi
-   at a time (cross-fading through the cast), the others as backlit silhouettes */
-const SIL=new Map();
-function silhouette(im){if(SIL.has(im))return SIL.get(im);const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const x=c.getContext('2d');
-  x.drawImage(im,0,0);x.globalCompositeOperation='source-atop';x.fillStyle='rgba(10,8,22,.86)';x.fillRect(0,0,c.width,c.height);SIL.set(im,c);return c;}
 let heroDust=[];
-function drawGroupPhoto(t){
-  const cast=(window.AI_CAST||[]).map(c=>BODY['b_'+c.id+'_4']).filter(b=>b&&b.img.complete&&b.img.naturalWidth);
-  if(cast.length<2)return false;const{g,W,H}=hero;const n=cast.length;
-  // arena darkness with tiers of spectators
-  const bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#05060f');bg.addColorStop(.6,'#120f24');bg.addColorStop(1,'#1d1426');g.fillStyle=bg;g.fillRect(0,0,W,H);
-  for(let row=0;row<4;row++){const y=H*(.5+row*.09),r=W*.018*(1+row*.25);g.fillStyle='rgba(0,0,0,'+(.35+row*.12)+')';
-    for(let x=-r;x<W+r;x+=r*1.9){g.beginPath();g.arc(x+(row%2)*r,y+Math.sin(x*.7+row)*r*.2,r,Math.PI,0);g.fill();}}
-  // camera flashes in the stands
-  for(let i=0;i<7;i++){const ph=(t*.7+i*.37)%1;if(ph<.06){const fx=(Math.sin(i*91.7)*.5+.5)*W,fy=H*(.48+.3*((i*.618)%1));softSpot(g,fx,fy,W*.05,'255,255,255',.9*(1-ph/.06));}}
-  // spotlight cone
-  g.save();g.globalCompositeOperation='lighter';const cone=g.createLinearGradient(0,0,0,H);cone.addColorStop(0,'rgba(255,236,190,.28)');cone.addColorStop(1,'rgba(255,214,150,.04)');
-  g.fillStyle=cone;g.beginPath();g.moveTo(W*.4,0);g.lineTo(W*.6,0);g.lineTo(W*.92,H);g.lineTo(W*.08,H);g.fill();g.restore();
-  // hanging roof (tsuriyane) with purple curtain and the four coloured tassels
-  g.fillStyle='#0b0a16';g.beginPath();g.moveTo(W*.1,H*.05);g.lineTo(W*.5,-H*.04);g.lineTo(W*.9,H*.05);g.fill();
-  const cu=g.createLinearGradient(0,H*.05,0,H*.1);cu.addColorStop(0,'#5d3692');cu.addColorStop(1,'#35205a');g.fillStyle=cu;g.fillRect(W*.1,H*.05,W*.8,H*.045);g.fillStyle='rgba(255,255,255,.12)';for(let i=0;i<7;i++){g.beginPath();g.ellipse(W*(.155+i*.115),H*.095,W*.055,H*.018,0,0,Math.PI);g.fill();}
-  for(const [x,c] of [[.12,'#2f6fd0'],[.88,'#d03a2f']]){g.fillStyle=c;g.fillRect(W*x-2.5,H*.095,5,H*.1);g.beginPath();g.ellipse(W*x,H*.2,4.5,7,0,0,6.283);g.fill();}
-  // raised clay dohyo in perspective with the straw ring
-  const dy=H*.86;g.fillStyle='#6e4a2a';g.beginPath();g.moveTo(W*.02,H);g.lineTo(W*.12,dy);g.lineTo(W*.88,dy);g.lineTo(W*.98,H);g.fill();
-  g.fillStyle='#c79b62';g.beginPath();g.ellipse(W/2,dy,W*.38,H*.05,0,0,6.283);g.fill();
-  g.strokeStyle='#efe0b0';g.lineWidth=H*.012;g.beginPath();g.ellipse(W/2,dy,W*.3,H*.035,0,0,6.283);g.stroke();
-  softSpot(g,W/2,dy,W*.36,'255,230,170',.45);
-  // featured rikishi rotates every 4 seconds
-  const per=4,k=Math.floor(t/per)%n,f=(t%per)/per,fade=f<.12?f/.12:f>.88?(1-f)/.12:1;
-  // backlit silhouettes of the others behind
-  const others=[...cast.keys()].filter(i=>i!==k);
-  others.forEach((i,j)=>{const im=cast[i].img,side=j%2?1:-1,rank=Math.floor(j/2),h=H*(.7-rank*.08),w=h*im.naturalWidth/im.naturalHeight;
-    const x=W/2+side*W*(.25+rank*.17),y=dy+H*.01-rank*H*.02;g.drawImage(silhouette(im),x-w/2,y-h,w,h);
-    g.save();g.globalCompositeOperation='lighter';softSpot(g,x,y-h*.75,w*.45,'120,140,255',.08);g.restore();});
-  // the featured one: lit, slightly larger, rim glow
-  const im=cast[k].img,h=H*.8,w=h*im.naturalWidth/im.naturalHeight,x=W/2,y=dy+H*.03+Math.sin(t*1.4)*1.2;
-  g.save();g.globalAlpha=fade;softSpot(g,x,y-h*.55,w*.7,'255,215,140',.35);
-  g.fillStyle='rgba(30,15,5,.4)';g.beginPath();g.ellipse(x,y,w*.36,H*.022,0,0,6.283);g.fill();g.drawImage(im,x-w/2,y-h,w,h);g.restore();
-  // floating dust in the light
-  if(heroDust.length<40&&!REDUCED)heroDust.push({x:W*(.25+Math.random()*.5),y:H*(.2+Math.random()*.7),v:rnd(3,9),p:Math.random()*6,r:rnd(.6,1.6)});
-  g.fillStyle='rgba(255,240,210,.55)';heroDust=heroDust.filter(d=>{d.y-=d.v*.016;d.x+=Math.sin(t+d.p)*.15;g.beginPath();g.arc(d.x,d.y,d.r,0,6.283);g.fill();return d.y>H*.05;});
-  // vignette
-  const vg=g.createRadialGradient(W/2,H*.55,H*.3,W/2,H*.55,W*.75);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.55)');g.fillStyle=vg;g.fillRect(0,0,W,H);
-  return true;}
-const KEYART=IMG('title.webp');
+/* title picture. Until it has arrived the canvas stays clear: the same file is its CSS background, so nothing else flashes up first */
+const KEYART=IMG('title.webp',0);
 function drawKeyArt(t){const im=okImg(KEYART);if(!im)return false;const{g,W,H}=hero;
   // slow push-in, like a camera drifting toward the dohyo
   const z=REDUCED?1:1.02+.03*(.5-.5*Math.cos(t*.25)),w=W*z,h=w*im.naturalHeight/im.naturalWidth;g.drawImage(im,(W-w)/2,(H-h)*.35,w,h);
@@ -1917,13 +1879,7 @@ function drawKeyArt(t){const im=okImg(KEYART);if(!im)return false;const{g,W,H}=h
   g.fillStyle='rgba(255,246,220,.7)';heroDust=heroDust.filter(d=>{d.y-=d.v*.016;d.x+=Math.sin(t+d.p)*.15;g.globalAlpha=Math.min(1,d.y/(H*.3));g.beginPath();g.arc(d.x,d.y,d.r,0,6.283);g.fill();return d.y>0;});g.globalAlpha=1;
   const vg=g.createRadialGradient(W/2,H*.5,H*.45,W/2,H*.5,W*.75);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(5,6,16,.4)');g.fillStyle=vg;g.fillRect(0,0,W,H);
   return true;}
-function drawHero(t){
-  if(!hero)return;if(drawKeyArt(t)||drawGroupPhoto(t))return;const{g,W,H}=hero;const sc=drawScene(g,W,H,0);const u=H*.15;
-  drawGyoji(g,sc.cx,sc.floorY-H*.075,u*.55,0,t);
-  const br=Math.sin(t*2)*.03;
-  drawRikishi(g,sc.cx-W*.22,sc.floorY+H*.02,u,1,{...READY,lean:READY.lean+br,t},lookFor(150,KOMU,HERO_FACES[0],'#5d3a92',184));
-  drawRikishi(g,sc.cx+W*.22,sc.floorY+H*.02,u,-1,{...READY,lean:READY.lean-br,t},lookFor(165,KOMU,HERO_FACES[1],'#1f4a7a',188));
-}
+function drawHero(t){if(hero)drawKeyArt(t);}
 
 /* ---------- create ---------- */
 const START={oshi:{oshi:14,chikara:10,waza:8,hayasa:10,kg:100},yotsu:{oshi:9,chikara:14,waza:10,hayasa:8,kg:106},waza:{oshi:8,chikara:8,waza:14,hayasa:13,kg:88}};
@@ -2191,7 +2147,7 @@ function renderHome(){
 /* home avatar: idle breathing + a short animation for each kind of training */
 function drawAvatar(t,dt){
   if(!avatar||!st)return;
-  if(aiReady(st.face))return drawAvatarPortrait(t,dt);
+  if(aiReady(st.face)||castFace(st.face))return drawAvatarPortrait(t,dt);
   const{g,W,H}=avatar;g.clearRect(0,0,W,H);
   const u=H*.255,x0=W*.4,y0=H*.9;
   g.fillStyle='rgba(199,150,90,.35)';g.beginPath();g.ellipse(W/2,y0,W*.48,H*.06,0,0,6.283);g.fill();
@@ -2808,7 +2764,7 @@ function pickBody(s){const cid=s.face&&s.face.img;if(cid&&BODY['b_'+cid+'_0']){c
   if(own&&(s.pos>=JURYO||own.meta.dark))return own.meta.id;return null;}
 function drawResult(t,dt){
   const bd=rcData&&rcData.body&&BODY[rcData.body];
-  if(rc&&(!bd||!bd.img.complete||!bd.img.naturalWidth)&&aiReady(st&&st.face))return drawResultFace(t,dt);
+  if(rc&&(!bd||!bd.img.complete||!bd.img.naturalWidth)&&(aiReady(st&&st.face)||castFace(st&&st.face)))return drawResultFace(t,dt);
   if(!rc||!bd||!bd.img.complete||!bd.img.naturalWidth)return drawResultOld(t,dt);
   const{g,W,H}=rc,e=t-rcData.t0,im=bd.img,y=rcData.yusho,up=y||rcData.promo;
   // paper-toned stage so the illustration's own background blends in
