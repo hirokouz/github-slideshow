@@ -26,6 +26,7 @@
 - コマンドの場合：このフォルダで `npx wrangler deploy` → `npx wrangler secret put ADMIN_KEY`（`wrangler.toml` 用意済み）
 
 ## 見方
+- 管理画面の一番上は日別の利用者のグラフ。流入元をサイト単位（甲子園台帳・X・Instagram・無料ゲームnet・四股名メーカー・ダイレクト・その他）にまとめて積み上げる。まとめ方は `worker.js` の `SITES` と `siteOf`。四股名メーカーのページを見ただけの記録（`shikona_page…`）は数えない
 - 管理画面：`https://yokozuna-hit.j2prco.workers.dev/admin?key=（ADMIN_KEY）`（過去7日／30日／90日を切りかえ）
   - 流入元ごとの人数、どこまで遊んだか（入門・場所・十両・幕内・大関・横綱）、また来たか（翌日／7日以降）、1人あたりの場所数、日ごとの利用者、最近の記録
 - SQL で見る：`queries.sql`

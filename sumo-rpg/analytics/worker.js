@@ -11,26 +11,35 @@ const SNS = [[/^(t\.co|(mobile\.)?(x|twitter)\.com)$/, 'x'], [/(^|\.)instagram\.
   [/(^|\.)threads\.(net|com)$/, 'threads'], [/(^|\.)tiktok\.com$/, 'tiktok'], [/(^|\.)line\.me$/, 'line'], [/(^|\.)youtube\.com$|^youtu\.be$/, 'youtube'],
   [/(^|\.)bsky\.app$/, 'bluesky'], [/(^|\.)note\.com$/, 'note'], [/(^|\.)reddit\.com$/, 'reddit']];
 const normSrc = s => { for (const [re, n] of SNS) if (re.test(s)) return n; return s; };
-/* 日別グラフの経路：甲子園台帳・X・Instagram・ダイレクトの4つにまとめる（それ以外はグラフに入れない） */
-const ROUTES = [['kokoshinro', '甲子園台帳', '#d9773a'], ['x', 'X', '#3d7fd6'], ['instagram', 'Instagram', '#c2408f'], ['direct', 'ダイレクト', '#8a8f98']];
-const routeOf = s => s === 'direct' ? 'direct' : /^kokoshinro/.test(s) ? 'kokoshinro' : s === 'x' || /^x_/.test(s) ? 'x' : s === 'instagram' ? 'instagram' : null;
-/* 日別の利用者（端末）を経路別に積み上げた棒グラフ（SVG）。期間の毎日を並べ、来なかった日は 0 */
-function routeChart(daily, since, until) {
-  const dd = []; for (let t = Date.parse(since + 'T00:00:00Z'), e = Date.parse(until + 'T00:00:00Z'); t <= e; t += 86400e3) dd.push(new Date(t).toISOString().slice(0, 10));
-  const V = {}, tot = {}; for (const r of daily) { const k = routeOf(r.src); if (!k) continue; const x = V[r.day] || (V[r.day] = {}); x[k] = (x[k] || 0) + (Number(r.users) || 0); tot[k] = (tot[k] || 0) + (Number(r.users) || 0); }
-  const sums = dd.map(x => ROUTES.reduce((a, [k]) => a + ((V[x] || {})[k] || 0), 0)), mx0 = Math.max(0, ...sums);
-  if (!mx0) return '<p class="none">この期間に、この4つの経路から来た人はまだいません。</p>';
-  const step = mx0 <= 5 ? 1 : mx0 <= 10 ? 2 : mx0 <= 25 ? 5 : mx0 <= 50 ? 10 : Math.ceil(mx0 / 50) * 10, mx = Math.ceil(mx0 / step) * step;
-  const W = 360, H = 200, L = 24, B = 22, T = 8, Rr = 4, pw = W - L - Rr, ph = H - T - B, cw = pw / dd.length, bw = Math.max(1.5, Math.min(22, cw * .72)), y = v => T + ph - v / mx * ph;
-  let g = ''; for (let v = 0; v <= mx; v += step) g += `<line x1="${L}" x2="${W - Rr}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="gl"/><text x="${L - 4}" y="${(y(v) + 3.5).toFixed(1)}" text-anchor="end">${v}</text>`;
-  const lab = d => d.slice(5).replace('-', '/').replace(/^0/, '').replace('/0', '/'), every = Math.ceil(dd.length / 6);
-  let bars = ''; dd.forEach((x, i) => { const cx = L + cw * i + (cw - bw) / 2; let acc = 0;
-    for (const [k, nm, c] of ROUTES) { const v = (V[x] || {})[k] || 0; if (!v) continue; const y1 = y(acc + v), h = y(acc) - y1; acc += v;
-      bars += `<rect x="${cx.toFixed(1)}" y="${y1.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0, h - .6).toFixed(1)}" fill="${c}" rx="1.5"><title>${lab(x)} ${nm} ${v}人</title></rect>`; }
-    const last = i === dd.length - 1; // the last day is always labelled, right-aligned so it is not cut off; a regular label too close to it is skipped
-    if (last || (i % every === 0 && dd.length - 1 - i >= every * .6)) bars += `<text x="${(last ? Math.min(W - Rr, L + cw * i + cw / 2 + 10) : L + cw * i + cw / 2).toFixed(1)}" y="${H - 6}" text-anchor="${last ? 'end' : 'middle'}">${lab(x)}</text>`; });
-  const legend = ROUTES.map(([k, nm, c]) => `<span><i style="background:${c}"></i>${nm} <b>${tot[k] || 0}</b></span>`).join('');
-  return `<figure class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="日別の利用者（経路別の積み上げ）">${g}${bars}</svg><figcaption class="lg">${legend}<small>人数は日ごとの端末数の合計</small></figcaption></figure>`;
+/* 日別グラフの流入元：投稿ごと・ページごとの目印は分けず、サイト単位にまとめる。[キー, 名前, 明るい画面の色, 暗い画面の色]。並びは積み上げの順（隣の色が見分けられる順）
+   四股名メーカーからゲームへ来た人は 値_shikona で届く。値があれば元のサイト（x_0110_shikona → X）、なければ四股名メーカーに数える */
+const SITES = [['kokoshinro', '甲子園台帳', '#257de0', '#338ced'], ['x', 'X', '#f47230', '#e76624'], ['instagram', 'Instagram', '#00b894', '#00a888'], ['game16', '無料ゲームnet', '#f2a600', '#d28e05'],
+  ['shikona', '四股名メーカー', '#ee7fac', '#e24d8b'], ['direct', 'ダイレクト', '#008a17', '#0aac23'], ['other', 'その他', '#8a8f98', '#8a8f98']];
+const siteOf = v => { const s = String(v || ''), h = s.split('_')[0]; return /^shikona_page/.test(s) ? null // 四股名メーカーのページを見ただけの記録（ゲームとは別の端末番号）は数えない
+  : /^kokoshinro(\.|$)/.test(h) || /(^|\.)kokoshinro\.com$/.test(s) ? 'kokoshinro' : h === 'x' || s === 'share_x' ? 'x' : h === 'instagram' || h === 'ig' ? 'instagram'
+  : h === 'game16' || /(^|\.)game16\.net$/.test(s) ? 'game16' : h === 'shikona' ? 'shikona' : h === 'direct' ? 'direct' : 'other'; };
+/* 日ごと・サイトごとの人数。期間の毎日を並べ、来なかった日は 0 */
+function bySite(daily, since, until) {
+  const m = {}; for (let t = Date.parse(since + 'T00:00:00Z'), e = Date.parse(until + 'T00:00:00Z'); t <= e; t += 86400e3) m[new Date(t).toISOString().slice(0, 10)] = SITES.map(() => 0);
+  for (const r of daily) { const i = SITES.findIndex(x => x[0] === siteOf(r.src)); if (i >= 0 && m[r.day]) m[r.day][i] += Number(r.users) || 0; }
+  return Object.entries(m).map(([d, v]) => ({ d: d.slice(5).split('-').map(Number).join('/'), w: '日月火水木金土'[new Date(d + 'T00:00:00Z').getUTCDay()], v, n: v.reduce((a, b) => a + b, 0) }));
+}
+/* 日別の利用者をサイト別に積み上げた棒グラフ。棒を押す（なぞる・左右キー）と、その日の内訳が上に出る */
+function siteChart(rows) {
+  const mx0 = Math.max(0, ...rows.map(r => r.n)), N = rows.length;
+  if (!mx0) return '<p class="none">この期間に来た人はまだいません。</p>';
+  const p10 = 10 ** Math.floor(Math.log10(Math.max(1, mx0 / 4))), step = [1, 2, 5, 10].map(x => x * p10).find(x => x * 4 >= mx0), mx = Math.ceil(mx0 / step) * step;
+  let g = ''; for (let v = 0; v <= mx; v += step) g += `<i class="gl" style="bottom:${v / mx * 100}%"><span>${v}</span></i>`;
+  const every = Math.ceil(N / 6), tot = SITES.map((_, i) => rows.reduce((a, r) => a + r.v[i], 0));
+  const cols = rows.map((r, i) => `<button type="button" tabindex="${i === N - 1 ? 0 : -1}" aria-pressed="${i === N - 1}" aria-label="${r.d} 合計${r.n}人${r.v.map((v, j) => v ? ' ' + SITES[j][1] + v + '人' : '').join('')}">${r.n ? `<span class="st" style="height:${r.n / mx * 100}%">${r.v.map((v, j) => v ? `<i class="s${j}" style="flex-grow:${v}"></i>` : '').reverse().join('')}</span>` : ''}${N <= 14 && r.n ? `<b style="bottom:${r.n / mx * 100}%">${r.n}</b>` : ''}${(N - 1 - i) % every === 0 ? `<em${i === N - 1 ? ' class="e"' : ''}>${r.d}</em>` : ''}</button>`).join('');
+  return `<figure class="chart"><p class="rd" id="rd" aria-live="polite"></p><div class="plot${N > 60 ? ' thin' : ''}"><div class="grid" aria-hidden="true">${g}</div><div class="cols" id="cols" role="group" aria-label="日別の利用者（流入元別の積み上げ）">${cols}</div></div>
+<figcaption class="lg">${SITES.map(([, nm], i) => `<span${tot[i] ? '' : ' class="z"'}><i class="s${i}"></i>${nm} <b>${tot[i]}</b></span>`).join('')}<small>数字は期間中の日ごとの人数の合計。棒を押すと、その日の内訳が出ます。</small></figcaption></figure>
+<script>(()=>{const R=${JSON.stringify(rows)},S=${JSON.stringify(SITES.map(x => x[1]))},c=document.getElementById('cols'),B=[...c.children],rd=document.getElementById('rd');let cur=-1;
+const el=(t,x,k)=>{const e=document.createElement(t);if(x)e.textContent=x;if(k)e.className=k;return e};
+const pick=i=>{if(i<0||i>=R.length||i===cur)return;if(cur>=0){B[cur].setAttribute('aria-pressed','false');B[cur].tabIndex=-1}cur=i;B[i].setAttribute('aria-pressed','true');B[i].tabIndex=0;
+const r=R[i];rd.replaceChildren(el('span',r.d+'（'+r.w+'）'+(i===R.length-1?'今日':'')),el('b',r.n+'人'));r.v.forEach((v,j)=>{if(!v)return;const s=el('span','','k');s.append(el('i','','s'+j),S[j]+' ',el('b',String(v)));rd.append(s)})};
+B.forEach((b,i)=>{b.onclick=()=>pick(i);b.onfocus=()=>pick(i);b.onpointerenter=e=>{if(e.pointerType==='mouse')pick(i)}});
+c.onkeydown=e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d&&B[cur+d]){e.preventDefault();B[cur+d].focus()}};pick(R.length-1)})()</script>`;
 }
 const day = (d = new Date()) => new Date(d.getTime() + 9 * 3600e3).toISOString().slice(0, 10); // 日本時間の日付
 /* ボット・クローラー：自動ツールの User-Agent か、データセンター・クラウドの通信会社から来た端末。ふだんの集計からは除く（&bots=1 で含める） */
@@ -101,7 +110,7 @@ const pct = (a, b) => b ? Math.round(a * 100 / b) + '%（' + a + '/' + b + '）'
 const SRC_LABEL = { kokoshinro: '甲子園台帳のバナー', 'kokoshinro.com': '甲子園台帳のリンク', direct: '直接・不明。LINE などのアプリ内からも多い',
   share: 'プレイヤーのシェア・スマホの共有', share_x: 'プレイヤーのシェア・X', x: 'X', instagram: 'Instagram', ig: 'Instagram', facebook: 'Facebook', fb: 'Facebook',
   threads: 'Threads', tiktok: 'TikTok', line: 'LINE', youtube: 'YouTube', bluesky: 'Bluesky', note: 'note', reddit: 'Reddit',
-  android: 'Android アプリ', pwa: 'ホーム画面のアイコンから', freem: 'ふりーむ！', plicy: 'PLiCy', itch: 'itch.io' };
+  android: 'Android アプリ', pwa: 'ホーム画面のアイコンから', freem: 'ふりーむ！', game16: '無料ゲームnet', shikona: '四股名メーカー', plicy: 'PLiCy', itch: 'itch.io' };
 const srcLab = s => { const b = String(s || '').split('_')[0]; return SRC_LABEL[s] || (b !== s && SRC_LABEL[b] && SRC_LABEL[b] + '・' + s.slice(b.length + 1)) || ''; };
 const SHARE_LABEL = { juryo: '十両昇進', nyumaku: '新入幕', ozeki: '大関昇進', yokozuna: '横綱昇進', yusho: '幕内優勝', retire: '引退', sheet: 'スマホの共有（文章のみ）', sheet_img: 'スマホの共有（画像つき）', save: '画像を保存', x: 'X' };
 const shareLab = d => String(d || '').split('/').map(x => SHARE_LABEL[x] || x).join('・');
@@ -164,8 +173,14 @@ details summary{cursor:pointer;color:var(--acc);font-size:13.5px;padding:8px 0}
 .gs{display:inline-flex;gap:4px;flex-wrap:wrap;vertical-align:middle}.g{font:700 12px/1.2 ui-monospace,monospace;padding:2px 6px;border-radius:6px;background:var(--line);color:var(--fg)}.g small{font-weight:500;margin-left:2px;opacity:.8}
 .g.S{background:#7a1f1f;color:#fff}.g.A{background:#c0522d;color:#fff}.g.B{background:#d9b45a;color:#2a2010}.kg{font-size:12px;color:var(--mut);align-self:center}
 .rk li{grid-template-columns:52px 1fr 32px}.rk .t{display:flex;gap:4px;flex-wrap:wrap}
-.chart{margin:0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 10px 8px}.chart svg{display:block;width:100%;height:auto}.chart text{font-size:10px;fill:var(--mut);font-family:inherit}.chart .gl{stroke:var(--line);stroke-width:1}
-.chart .lg{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px;font-size:12.5px;align-items:center}.chart .lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}.chart .lg small{flex-basis:100%;color:var(--mut);font-size:11px}
+.chart{margin:0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 12px 10px}
+${SITES.map((x, i) => `.chart .s${i}{background:${x[2]}}`).join('')}@media (prefers-color-scheme:dark){${SITES.map((x, i) => `.chart .s${i}{background:${x[3]}}`).join('')}}
+.rd{margin:0 0 14px;min-height:72px;display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;align-content:flex-start;font-size:13px;color:var(--mut)}.rd>b{font-size:20px;line-height:1.2;color:var(--fg);flex:1 0 50%}.rd .k b{color:var(--fg)}.rd .k i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+.plot{position:relative;height:220px;margin:0 0 24px 26px}.grid,.cols{position:absolute;inset:0}.gl{position:absolute;left:0;right:0;height:1px;background:var(--line)}.gl span{position:absolute;right:calc(100% + 6px);top:-8px;font:11px/16px system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--mut)}
+.cols{display:flex}.cols button{position:relative;flex:1 1 0;min-width:0;height:100%;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:3px}.cols button[aria-pressed=true]{background:color-mix(in srgb,var(--fg) 9%,transparent)}.cols button:focus-visible{outline:2px solid var(--acc)}
+.st{position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:min(24px,74%);display:flex;flex-direction:column;gap:2px;border-radius:4px 4px 0 0;overflow:hidden}.st i{flex:1 1 0;min-height:0}.thin .st{gap:1px;border-radius:1px 1px 0 0}
+.cols button>b{position:absolute;left:0;right:0;font-size:12px;line-height:18px;text-align:center}.cols em{position:absolute;top:calc(100% + 5px);left:50%;transform:translateX(-50%);font:11px/16px system-ui,sans-serif;color:var(--mut);white-space:nowrap}.cols em.e{left:auto;right:0;transform:none}
+.chart .lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px}.chart .lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}.chart .lg .z{color:var(--mut)}.chart .lg small{flex-basis:100%;color:var(--mut);font-size:11.5px}
 .daysep{font-size:12.5px;font-weight:700;color:var(--acc);margin:10px 0 0;border-bottom:1px solid var(--line);padding-bottom:2px}
 </style></head><body><main>
 `;
@@ -192,9 +207,8 @@ function page(d, key) {
     return `<article class="src"><header><div><h3>${esc(s.src)}</h3>${lab ? `<p class="lab">${esc(lab)}</p>` : ''}</div><div class="big">${n(s.users)}<small>人</small></div></header>
       <p class="sub">新しく来た ${n(s.new_users)}人・ゲームが動いた回数 ${n(s.opens)}回</p><ul class="steps">${st}</ul>${ret}${bs}</article>`;
   }).join('') : '<p class="none">まだ記録がありません。ゲームを開いた人がいると、ここに流入元ごとに出ます。</p>';
-  const days = {}; for (const r of d.daily) { const x = days[r.day] || (days[r.day] = { n: 0, top: [] }); x.n += n(r.users); x.top.push(r.src + ' ' + r.users); }
-  const dk = Object.keys(days).sort().reverse(), mx = Math.max(1, ...dk.map(x => days[x].n));
-  const daily = dk.length ? `<ul class="bars">${dk.map(x => `<li><span class="d">${x.slice(5).replace('-', '/').replace(/^0/, '')}</span><span class="bar"><i style="--w:${Math.round(days[x].n * 100 / mx)}%"></i></span><b>${days[x].n}</b><span class="t">${esc(days[x].top.join('・'))}</span></li>`).join('')}</ul>` : '<p class="none">まだ記録がありません。</p>';
+  const rows = bySite(d.daily, d.since, d.until), mx = Math.max(1, ...rows.map(r => r.n)), came = rows.filter(r => r.n).reverse();
+  const daily = came.length ? `<ul class="bars">${came.map(r => `<li><span class="d">${r.d}</span><span class="bar"><i style="--w:${Math.round(r.n * 100 / mx)}%"></i></span><b>${r.n}</b><span class="t">${r.v.map((v, i) => v ? SITES[i][1] + ' ' + v : '').filter(Boolean).join('・')}</span></li>`).join('')}</ul>` : '<p class="none">まだ記録がありません。</p>';
   const shares = d.shares.length ? `<ul class="list">${d.shares.map(s => `<li><span>${esc(shareLab(s.detail))}</span><b>${n(s.shares)}回</b><small>${n(s.users)}人</small></li>`).join('')}</ul>` : '<p class="none">まだシェアはありません。昇進・優勝・引退の画面の「この記録をシェアする」で数えます。</p>';
   const RK = {}; for (const r of d.ranks || []) { const b = bp(r.detail); if (!b.div) continue; const x = RK[b.div] || (RK[b.div] = { n: 0, sum: {}, c: {} }); x.n++;
     for (const g of b.gs) { x.sum[g.k] = (x.sum[g.k] || 0) + g.v; x.c[g.k] = (x.c[g.k] || 0) + 1; } }
@@ -208,12 +222,12 @@ function page(d, key) {
   const recent = d.recent.length ? `<ul class="log">${d.recent.slice(0, 15).map(li).join('')}</ul>` + (d.recent.length > 15 ? `<details><summary>もっと見る（${d.recent.length - 15}件）</summary><ul class="log">${d.recent.slice(15).map(li).join('')}</ul></details>` : '') : '<p class="none">まだ記録がありません。</p>';
   return HEAD('横綱への道 利用状況') + `<div class="top"><h1>横綱への道 利用状況</h1><nav class="tabs" aria-label="期間">${tabs}</nav></div>
 <nav class="views" aria-label="表示"><a class="on" aria-current="page">全体</a><a href="?key=${k}&days=${d.days}&view=users${bq}">ユーザー別</a></nav>
+<h2>日別の利用者（流入元別）</h2>${siteChart(rows)}
 <p class="period">${d.bots ? 'ボット・データセンターからの端末も含めています。 <a href="?key=' + k + '&days=' + d.days + '">人だけにする</a>' : 'ボット・データセンターからの端末は除いています。 <a href="?key=' + k + '&days=' + d.days + '&bots=1">含めて見る</a>'}</p>
 <p class="updated">${jst(new Date().toISOString())} 時点（日本時間）</p>
 <button type="button" class="reload" id="reload" onclick="this.classList.add('busy');this.textContent='更新中…';location.reload()">↻ 更新</button>
 <p class="period">${esc(d.since)} 〜 ${esc(d.until)}（日本時間）。人数は端末ごと（同じ人でもスマホとパソコンなら2人）。</p>
 <section class="kpis" aria-label="期間の合計">${kpi}</section>
-<h2>日別のアクセス（経路別）</h2>${routeChart(d.daily, d.since, d.until)}
 <h2>流入元ごと</h2>${cards}
 <h2>いまの番付</h2>${rankSec}
 <h2>端末</h2>${(d.devs || []).length ? `<ul class="list">${d.devs.map(x => `<li><span>${esc(x.dev)}</span><b>${n(x.users)}人</b></li>`).join('')}</ul>` : '<p class="none">まだ記録がありません（11/9 から記録）。</p>'}
