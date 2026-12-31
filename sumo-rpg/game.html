@@ -284,6 +284,10 @@ body.autoOn #toast{bottom:calc(env(safe-area-inset-bottom,0px) + 66px)}
 .home .hhead{padding:9px 12px}
 .home #avatar{width:84px;height:102px}
 .home .plate{font-size:26px}
+.turnrow{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.kmbtn{font:inherit;font-size:11px;font-weight:700;color:#7a1f1f;background:#fff8ea;border:1px solid rgba(122,31,31,.45);border-radius:99px;padding:5px 9px;line-height:1.1;white-space:nowrap}
+.kaimei{display:grid;gap:12px}.kaimei .kmnow{margin:0;font-size:14px}.kaimei .kmnow b{font-family:var(--f-brush);font-size:26px;font-weight:400}.kaimei input{font-size:22px;padding:9px 12px;min-width:0}.kaimei .kmmsg{margin:0;font-size:13px;line-height:1.7}.kaimei .kmmsg.ng{color:#ff8a80}
+.hist .kmrow td{font-size:12px;text-align:center;color:var(--shu)}
 .home .rinfo .rank{font-size:21px}
 .home .hst{padding:9px 12px;gap:6px}
 .home .stats{grid-template-columns:1fr 1fr;gap:5px 14px}
@@ -643,7 +647,7 @@ body.mashlock label.auto,body.mashlock .fixrow{pointer-events:none;opacity:.5}
           <span class="side" id="hSide">東</span>
           <span class="rank" id="hRank">序ノ口</span>
           <span class="when" id="hWhen"></span>
-          <div class="turns" id="hTurns"></div>
+          <div class="turnrow"><div class="turns" id="hTurns"></div><button type="button" class="kmbtn" id="kmBtn">改名</button></div>
         </div>
         <div class="plate" id="hTate"></div>
       </div>
@@ -705,6 +709,12 @@ body.mashlock label.auto,body.mashlock .fixrow{pointer-events:none;opacity:.5}
         <button class="primary" id="autoGo" style="margin-top:6px">この設定でオート開始</button>
       </div>
       <div data-p="items"><p class="muted" style="font-size:12px;margin-bottom:8px">道具は、ガチャで引いた力士本人の持ち物。使うとこの力士の能力が上がる。引退すると消える（二代目の息子には受け継がれる）。</p><div id="hItems" class="itemlist"></div></div>
+      <div data-p="kaimei" class="kaimei">
+        <p class="kmnow">いまの四股名　<b id="kmNow"></b></p>
+        <div class="row"><input type="text" id="kmIn" maxlength="6" aria-label="新しい四股名" class="grow"><button type="button" class="ghost" id="kmRand" style="width:auto">おまかせ</button></div>
+        <p class="kmmsg" id="kmMsg">次の本場所から、新しい四股名で土俵に上がる。成績、番付、ご祝儀はそのまま残る。</p>
+        <button type="button" class="primary" id="kmGo">この四股名に改める</button>
+      </div>
       <div data-p="deck"><p class="muted" style="font-size:12px;margin-bottom:8px" id="pickHint"></p><div id="hPick"></div></div>
     </div>
   </div>
@@ -2108,6 +2118,15 @@ function drawSpeaker(t){const cv=$('hSpk');if(!cv)return;const d=Math.min(3,devi
   g.clearRect(0,0,N,N);g.save();g.beginPath();g.arc(N/2,N/2,N/2,0,6.283);g.clip();g.fillStyle='#f3eadb';g.fillRect(0,0,N,N);
   if(sp.img){const im=sp.img,w=im.naturalWidth||im.width,h=im.naturalHeight||im.height;if(w===h)g.drawImage(im,0,0,N,N);else{const bw=N*1.15,bh=bw*h/w;g.drawImage(im,(N-bw)/2,N*1.05-bh,bw,bh);}}
   else{g.fillStyle='#7a1f1f';g.font=Math.round(N*.6)+'px "Yuji Boku",serif';g.textAlign='center';g.textBaseline='middle';g.fillText(sp.k,N/2,N/2+N*.03);}g.restore();}
+/* 改名: only between tournaments, as in real sumo; the old names stay in the record */
+const kmTaken=n=>n===(st.rival&&st.rival.name)||Object.values(roster.list).some(x=>x!==st&&x.name===n);
+function openKaimei(){if(!st||st.basho)return;$('a2hsBar').hidden=true;$('kmNow').textContent=st.name;$('kmIn').value='';kmSay('');openSheet('kaimei',Tj('改名届'));}
+function kmSay(t){const m=$('kmMsg');m.classList.toggle('ng',!!t);m.textContent=t||Tj('次の本場所から、新しい四股名で土俵に上がる。成績、番付、ご祝儀はそのまま残る。');}
+function kaimei(){const n=($('kmIn').value||'').trim();if(!n)return kmSay(Tj('新しい四股名を入れてください。'));if(n===st.name)return kmSay(Tj('いまと同じ四股名です。'));if(kmTaken(n))return kmSay(Tj('同じ四股名の力士がいます。別の四股名にしてください。'));
+  const L=st.names||(st.names=[]),last=L[L.length-1];
+  // changed again before the next tournament: only the name actually fought under is kept
+  if(last&&last.b===st.b){last.to=n;if(last.from===n)L.pop();}else if(st.hist.length)L.push({b:st.b,h:st.hist.length,from:st.name,to:n});
+  addLog(Tj('四股名を「')+st.name+Tj('」から「')+n+Tj('」に改めた。'));st.name=n;persist();closeSheet();renderHome();}
 let ITEMBTN=null;const itemBtnEl=()=>ITEMBTN||(ITEMBTN=document.getElementById('itemBtn'));
 function renderHome(){
   const r=st.maezumo?{div:Tj('前相撲'),name:Tj('前相撲'),bouts:3}:rank(st.pos);
@@ -2172,8 +2191,10 @@ function renderHome(){
   const ht=$('hHist');ht.innerHTML='';
   if(!st.hist.length){const tr=ht.insertRow();const td=tr.insertCell();td.textContent=Tj('まだ本場所に出ていない');td.style.color='#5b5246';}
   const hmax=Math.max(-1,...st.hist.filter(h=>!h.mae).map(h=>h.pos));
-  for(const h of st.hist.slice().reverse()){const tr=ht.insertRow();
-    tr.insertCell().textContent=h.when;tr.insertCell().textContent=h.rank;const c=tr.insertCell();c.textContent=h.w+Tj('勝')+(h.l-(h.kyu||0))+Tj('敗')+(h.kyu?h.kyu+Tj('休'):'')+(h.yusho?(h.pos>=MAKU?Tj(' 幕内優勝'):h.pos>=JURYO?Tj(' 十両優勝'):Tj(' 全勝')):'')+(h.pos===hmax&&!h.mae?Tj(' ★最高位'):'');if(h.yusho&&h.pos>=MAKU)c.className='yusho';}
+  // a change of shikona is shown between the tournaments fought under each name
+  const kmRow=n=>{for(const x of st.names||[])if(x.h===n){const td=ht.insertRow();td.className='kmrow';const c=td.insertCell();c.colSpan=3;c.textContent=Tj('四股名を「')+x.from+Tj('」から「')+x.to+Tj('」に改名');}};
+  st.hist.slice().reverse().forEach((h,i)=>{kmRow(st.hist.length-i);const tr=ht.insertRow();
+    tr.insertCell().textContent=h.when;tr.insertCell().textContent=h.rank;const c=tr.insertCell();c.textContent=h.w+Tj('勝')+(h.l-(h.kyu||0))+Tj('敗')+(h.kyu?h.kyu+Tj('休'):'')+(h.yusho?(h.pos>=MAKU?Tj(' 幕内優勝'):h.pos>=JURYO?Tj(' 十両優勝'):Tj(' 全勝')):'')+(h.pos===hmax&&!h.mae?Tj(' ★最高位'):'');if(h.yusho&&h.pos>=MAKU)c.className='yusho';});
   const keepAct=avatar&&avatar.act;
   if(cur!=='sHome')show('sHome');
   avatar=makeCanvas($('avatar'),102/84);avatar.act=keepAct||null;avatar.fx=[];
@@ -3787,6 +3808,7 @@ $('hGacha').addEventListener('click',()=>{persist();openGacha('sHome');});
 $('hSpk').addEventListener('click',e=>openWho(e.currentTarget.dataset.who));
 $('g1').addEventListener('click',()=>pull(1));$('g10').addEventListener('click',()=>pull(10));
 const gachaBack=()=>{if(gachaFrom==='sHome'&&st)renderHome();else renderTitle();};$('gBack').addEventListener('click',gachaBack);$('gBackTop').addEventListener('click',gachaBack);
+$('kmBtn').addEventListener('click',openKaimei);$('kmGo').addEventListener('click',kaimei);$('kmRand').addEventListener('click',()=>{let n;do{n=pick(OP_A)+pick(OP_B);}while(n===st.name||kmTaken(n));$('kmIn').value=n;kmSay('');});
 $('randName').addEventListener('click',()=>{$('nameIn').value=pick(NAMES);}); // only the name: the chosen hometown stays
 $('faceRand').addEventListener('click',()=>{draftFace=randAiFace();buildAiPick();buildFaceOpts();facePop=1;});
 $('modeAi').addEventListener('click',()=>setFaceMode('ai'));$('modeParts').addEventListener('click',()=>setFaceMode('parts'));
@@ -3799,7 +3821,7 @@ let a2hsEvt=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();a
 const COPY=false,FRAMED=COPY||(()=>{try{return self!==top;}catch(e){return true;}})();
 const isApp=()=>{try{return matchMedia('(display-mode: standalone)').matches||!!navigator.standalone||/[?&]from=(android|pwa)/.test(location.search);}catch(e){return false;}};
 $('a2hsBtn').hidden=isApp();$('a2hsBtn').addEventListener('click',()=>{closeSheet();a2hsShow();$('a2hsBar').dataset.menu='1';LOG('a2hs','menu');});
-function a2hsMaybe(){try{if(cur!=='sHome'||FRAMED||!st||st.b<3||isApp()||localStorage.getItem('ykz-a2hs'))return;localStorage.setItem('ykz-a2hs','1');}catch(e){return;}
+function a2hsMaybe(){try{if(cur!=='sHome'||!$('sheet').hidden||FRAMED||!st||st.b<3||isApp()||localStorage.getItem('ykz-a2hs'))return;localStorage.setItem('ykz-a2hs','1');}catch(e){return;}
   a2hsShow();LOG('a2hs','shown');}
 function a2hsShow(){
   const ua=navigator.userAgent,inApp=/ Line\/|Instagram|FBAN|FBAV|Twitter|; wv\)/.test(ua),ios=/iPhone|iPad/.test(ua);
