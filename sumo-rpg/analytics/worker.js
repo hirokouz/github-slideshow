@@ -18,28 +18,37 @@ const SITES = [['kokoshinro', '甲子園台帳', '#257de0', '#338ced'], ['x', 'X
 const siteOf = v => { const s = String(v || ''), h = s.split('_')[0]; return /^shikona_page/.test(s) ? null // 四股名メーカーのページを見ただけの記録（ゲームとは別の端末番号）は数えない
   : /^kokoshinro(\.|$)/.test(h) || /(^|\.)kokoshinro\.com$/.test(s) ? 'kokoshinro' : h === 'x' || s === 'share_x' ? 'x' : h === 'instagram' || h === 'ig' ? 'instagram'
   : h === 'game16' || /(^|\.)game16\.net$/.test(s) ? 'game16' : h === 'shikona' ? 'shikona' : h === 'direct' ? 'direct' : 'other'; };
-/* 日ごと・サイトごとの人数。期間の毎日を並べ、来なかった日は 0 */
-function bySite(daily, since, until) {
-  const m = {}; for (let t = Date.parse(since + 'T00:00:00Z'), e = Date.parse(until + 'T00:00:00Z'); t <= e; t += 86400e3) m[new Date(t).toISOString().slice(0, 10)] = SITES.map(() => 0);
-  for (const r of daily) { const i = SITES.findIndex(x => x[0] === siteOf(r.src)); if (i >= 0 && m[r.day]) m[r.day][i] += Number(r.users) || 0; }
-  return Object.entries(m).map(([d, v]) => ({ d: d.slice(5).split('-').map(Number).join('/'), w: '日月火水木金土'[new Date(d + 'T00:00:00Z').getUTCDay()], v, n: v.reduce((a, b) => a + b, 0) }));
+/* 実際にプレーした：来た・動いただけでなく、入門や場所などでゲームを進めた記録がある */
+const PLAY_SQL = "ev IN ('start','basho','promo','retire','life','kikyo','gacha','auto','love','redo')";
+const onlyPlay = (on, since, col = 'vid') => on ? ` AND ${col} IN (SELECT vid FROM events WHERE ${PLAY_SQL} AND day >= '${since}')` : '';
+/* 新規：その日に初めて来た端末、再訪：前の日までに来たことがある端末 */
+const VISIT = [['再訪', '#6a4ce2', '#9887ef'], ['新規', '#ec4647', '#eb6263']];
+/* 日ごとの人数。v はサイトごと、f は [再訪, 新規]。play なら、その日にプレーした人だけ。期間の毎日を並べ、来なかった日は 0 */
+function bySite(daily, since, until, play) {
+  const m = {}; for (let t = Date.parse(since + 'T00:00:00Z'), e = Date.parse(until + 'T00:00:00Z'); t <= e; t += 86400e3) m[new Date(t).toISOString().slice(0, 10)] = { v: SITES.map(() => 0), f: [0, 0] };
+  for (const r of daily) { const i = SITES.findIndex(x => x[0] === siteOf(r.src)), c = Number(r.users) || 0, x = m[r.day]; if (i < 0 || !x || (play && !Number(r.played))) continue; x.v[i] += c; x.f[Number(r.fresh) ? 1 : 0] += c; }
+  return Object.entries(m).map(([d, x]) => ({ d: d.slice(5).split('-').map(Number).join('/'), w: '日月火水木金土'[new Date(d + 'T00:00:00Z').getUTCDay()], ...x, n: x.f[0] + x.f[1] }));
 }
-/* 日別の利用者をサイト別に積み上げた棒グラフ。棒を押す（なぞる・左右キー）と、その日の内訳が上に出る */
-function siteChart(rows) {
+/* 日別の利用者を積み上げた棒グラフ。色分けは「流入元」と「新規・再訪」を画面で切りかえる（両方の棒を描いておき、片方を隠す）。棒を押す（なぞる・左右キー）と、その日の内訳が上に出る */
+function siteChart(rows, play) {
   const mx0 = Math.max(0, ...rows.map(r => r.n)), N = rows.length;
-  if (!mx0) return '<p class="none">この期間に来た人はまだいません。</p>';
+  if (!mx0) return `<p class="none">この期間に${play ? 'プレーした' : '来た'}人はまだいません。</p>`;
   const p10 = 10 ** Math.floor(Math.log10(Math.max(1, mx0 / 4))), step = [1, 2, 5, 10].map(x => x * p10).find(x => x * 4 >= mx0), mx = Math.ceil(mx0 / step) * step;
   let g = ''; for (let v = 0; v <= mx; v += step) g += `<i class="gl" style="bottom:${v / mx * 100}%"><span>${v}</span></i>`;
-  const every = Math.ceil(N / 6), tot = SITES.map((_, i) => rows.reduce((a, r) => a + r.v[i], 0));
-  const cols = rows.map((r, i) => `<button type="button" tabindex="${i === N - 1 ? 0 : -1}" aria-pressed="${i === N - 1}" aria-label="${r.d} 合計${r.n}人${r.v.map((v, j) => v ? ' ' + SITES[j][1] + v + '人' : '').join('')}">${r.n ? `<span class="st" style="height:${r.n / mx * 100}%">${r.v.map((v, j) => v ? `<i class="s${j}" style="flex-grow:${v}"></i>` : '').reverse().join('')}</span>` : ''}${N <= 14 && r.n ? `<b style="bottom:${r.n / mx * 100}%">${r.n}</b>` : ''}${(N - 1 - i) % every === 0 ? `<em${i === N - 1 ? ' class="e"' : ''}>${r.d}</em>` : ''}</button>`).join('');
-  return `<figure class="chart"><p class="rd" id="rd" aria-live="polite"></p><div class="plot${N > 60 ? ' thin' : ''}"><div class="grid" aria-hidden="true">${g}</div><div class="cols" id="cols" role="group" aria-label="日別の利用者（流入元別の積み上げ）">${cols}</div></div>
-<figcaption class="lg">${SITES.map(([, nm], i) => `<span${tot[i] ? '' : ' class="z"'}><i class="s${i}"></i>${nm} <b>${tot[i]}</b></span>`).join('')}<small>数字は期間中の日ごとの人数の合計。棒を押すと、その日の内訳が出ます。</small></figcaption></figure>
-<script>(()=>{const R=${JSON.stringify(rows)},S=${JSON.stringify(SITES.map(x => x[1]))},c=document.getElementById('cols'),B=[...c.children],rd=document.getElementById('rd');let cur=-1;
+  const every = Math.ceil(N / 6), M = [['v', 's', SITES.map(x => x[1])], ['f', 'f', VISIT.map(x => x[0])]];
+  const stack = (r, k, c, q) => `<span class="st ${q}" style="height:${r.n / mx * 100}%">${r[k].map((v, j) => v ? `<i class="${c}${j}" style="flex-grow:${v}"></i>` : '').reverse().join('')}</span>`;
+  const cols = rows.map((r, i) => `<button type="button" tabindex="${i === N - 1 ? 0 : -1}" aria-pressed="${i === N - 1}" aria-label="${r.d} 合計${r.n}人 新規${r.f[1]}人 再訪${r.f[0]}人${r.v.map((v, j) => v ? ' ' + SITES[j][1] + v + '人' : '').join('')}">${r.n ? M.map(([k, c], q) => stack(r, k, c, 'q' + q)).join('') : ''}${N <= 14 && r.n ? `<b style="bottom:${r.n / mx * 100}%">${r.n}</b>` : ''}${(N - 1 - i) % every === 0 ? `<em${i === N - 1 ? ' class="e"' : ''}>${r.d}</em>` : ''}</button>`).join('');
+  const legend = M.map(([k, c, names], q) => `<div class="q${q}">${names.map((nm, j) => { const t = rows.reduce((a, r) => a + r[k][j], 0); return `<span${t ? '' : ' class="z"'}><i class="${c}${j}"></i>${nm} <b>${t}</b></span>`; }).join('')}</div>`).join('');
+  return `<figure class="chart" id="chart"><div class="by" role="group" aria-label="色分け"><span>色分け</span><button type="button" aria-pressed="true">流入元</button><button type="button" aria-pressed="false">新規・再訪</button></div>
+<p class="rd" id="rd" aria-live="polite"></p><div class="plot${N > 60 ? ' thin' : ''}"><div class="grid" aria-hidden="true">${g}</div><div class="cols" id="cols" role="group" aria-label="日別の${play ? 'プレーした人' : '利用者'}（積み上げ）">${cols}</div></div>
+<figcaption class="lg">${legend}<small>数字は期間中の日ごとの人数の合計。棒を押すと、その日の内訳が出ます。新規は初めて来た日、再訪は前の日までに来たことがある人${play ? '（プレーしたかどうかは問わない）' : ''}です。</small></figcaption></figure>
+<script>(()=>{const R=${JSON.stringify(rows)},M=${JSON.stringify(M)},$=i=>document.getElementById(i),c=$('cols'),B=[...c.children],rd=$('rd'),T=[...document.querySelectorAll('.by button')];let cur=R.length-1,q=0;
 const el=(t,x,k)=>{const e=document.createElement(t);if(x)e.textContent=x;if(k)e.className=k;return e};
-const pick=i=>{if(i<0||i>=R.length||i===cur)return;if(cur>=0){B[cur].setAttribute('aria-pressed','false');B[cur].tabIndex=-1}cur=i;B[i].setAttribute('aria-pressed','true');B[i].tabIndex=0;
-const r=R[i];rd.replaceChildren(el('span',r.d+'（'+r.w+'）'+(i===R.length-1?'今日':'')),el('b',r.n+'人'));r.v.forEach((v,j)=>{if(!v)return;const s=el('span','','k');s.append(el('i','','s'+j),S[j]+' ',el('b',String(v)));rd.append(s)})};
-B.forEach((b,i)=>{b.onclick=()=>pick(i);b.onfocus=()=>pick(i);b.onpointerenter=e=>{if(e.pointerType==='mouse')pick(i)}});
-c.onkeydown=e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d&&B[cur+d]){e.preventDefault();B[cur+d].focus()}};pick(R.length-1)})()</script>`;
+const draw=()=>{const r=R[cur],[k,p,names]=M[q];rd.replaceChildren(el('span',r.d+'（'+r.w+'）'+(cur===R.length-1?'今日':'')),el('b',r.n+'人'));r[k].forEach((v,j)=>{if(!v)return;const s=el('span','','k');s.append(el('i','',p+j),names[j]+' ',el('b',String(v)));rd.append(s)});if(!q&&r.n)rd.append(el('span','（新規 '+r.f[1]+'・再訪 '+r.f[0]+'）'))};
+const pick=i=>{if(i===cur||!R[i])return;B[cur].setAttribute('aria-pressed','false');B[cur].tabIndex=-1;cur=i;B[i].setAttribute('aria-pressed','true');B[i].tabIndex=0;draw()};
+const by=i=>{q=i;$('chart').classList.toggle('m1',i===1);T.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));try{localStorage.setItem('by',i)}catch(e){}draw()};
+B.forEach((b,i)=>{b.onclick=()=>pick(i);b.onfocus=()=>pick(i);b.onpointerenter=e=>{if(e.pointerType==='mouse')pick(i)}});T.forEach((b,i)=>{b.onclick=()=>by(i)});
+c.onkeydown=e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d&&B[cur+d]){e.preventDefault();B[cur+d].focus()}};let s=0;try{s=+localStorage.getItem('by')||0}catch(e){}by(s===1?1:0)})()</script>`;
 }
 const day = (d = new Date()) => new Date(d.getTime() + 9 * 3600e3).toISOString().slice(0, 10); // 日本時間の日付
 /* ボット・クローラー：自動ツールの User-Agent か、データセンター・クラウドの通信会社から来た端末。ふだんの集計からは除く（&bots=1 で含める） */
@@ -61,9 +70,9 @@ function devSum(request) {
 }
 const cors = o => ORIGIN_RE.test(o || '') ? { 'Access-Control-Allow-Origin': o, 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Vary': 'Origin' } : {};
 
-async function stats(env, days, bots) {
-  const NB = noBots(bots), NBe = noBots(bots, 'e.vid');
+async function stats(env, days, bots, play) {
   const since = day(new Date(Date.now() - (days - 1) * 86400e3));
+  const NB = noBots(bots) + onlyPlay(play, since), NBe = noBots(bots, 'e.vid') + onlyPlay(play, since, 'e.vid');
   const q = (sql, ...a) => env.DB.prepare(sql).bind(...a).all().then(r => r.results || []);
   const [sources, daily, funnel, retention, basho, shares, recent, acts, ranks, devs] = await Promise.all([
     // 流入元ごと：期間内に開いた人数・新しく来た人数・合計の開いた回数
@@ -73,8 +82,9 @@ async function stats(env, days, bots) {
               SUM(e.ev = 'open') AS opens
        FROM events e JOIN first f ON f.vid = e.vid
        WHERE e.day >= ?1${NBe} GROUP BY e.src ORDER BY users DESC`, since),
-    // 日ごと・流入元ごとの利用者数
-    q(`SELECT day, src, COUNT(DISTINCT vid) AS users FROM events WHERE day >= ?1${NB} GROUP BY day, src ORDER BY day DESC, users DESC`, since),
+    // 日ごと・流入元ごとの利用者数。fresh はその日に初めて来た端末、played はその日にプレーした端末
+    q(`WITH p AS (SELECT vid, day, src, MAX(${PLAY_SQL}) AS played FROM events WHERE day >= ?1${NB} GROUP BY vid, day, src)
+       SELECT day, src, NOT EXISTS (SELECT 1 FROM events x WHERE x.vid = p.vid AND x.day < p.day) AS fresh, played, COUNT(*) AS users FROM p GROUP BY 1, 2, 3, 4 ORDER BY day DESC, users DESC`, since),
     // どこまで進んだか（期間内に来た人のうち、その段階に届いた人数）
     // (one pass over the events, grouped per player: reading every player's rows 7 times hit D1's daily read limit)
     q(`WITH p AS (SELECT vid, MIN(src) AS src, MAX(ev='open') AS o, MAX(ev='create') AS cr, MAX(ev='start') AS s, MAX(ev='basho') AS b,
@@ -102,7 +112,7 @@ async function stats(env, days, bots) {
     // 端末：来た人の OS・ブラウザ（国・通信会社は除いてまとめる）
     q(`SELECT substr(dev, 1, instr(dev, '｜') - 1) AS dev, COUNT(*) AS users FROM users WHERE vid IN (SELECT DISTINCT vid FROM events WHERE day >= ?1)${NB} AND dev LIKE '%｜%' GROUP BY 1 ORDER BY users DESC LIMIT 20`, since),
   ]);
-  return { since, until: day(), days, bots: !!bots, sources, daily, funnel, retention, basho, shares, recent, acts, ranks, devs };
+  return { since, until: day(), days, bots: !!bots, play: !!play, sources, daily, funnel, retention, basho, shares, recent, acts, ranks, devs };
 }
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -139,7 +149,7 @@ const HEAD = t => `<!doctype html><html lang="ja"><head><meta charset="utf-8"><m
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,-apple-system,"Hiragino Sans","Yu Gothic",sans-serif;-webkit-text-size-adjust:100%}
 main{max-width:720px;margin:0 auto;padding:12px max(14px,env(safe-area-inset-right)) 40px max(14px,env(safe-area-inset-left));display:grid;gap:18px}
 .top{position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 0 8px;margin:-12px 0 0;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line)}
-h1{font-size:18px;margin:0}.tabs{display:flex;gap:6px}.tabs a{padding:6px 12px;border:1px solid var(--line);border-radius:999px;color:var(--fg);text-decoration:none;font-size:14px;background:var(--card)}.tabs a.on{background:var(--acc);border-color:var(--acc);color:#fff}
+h1{font-size:18px;margin:0}.tabs{display:flex;gap:6px}.tabs a{white-space:nowrap;padding:6px 12px;border:1px solid var(--line);border-radius:999px;color:var(--fg);text-decoration:none;font-size:14px;background:var(--card)}.tabs a.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .period{font-size:12.5px;color:var(--mut);margin:0}
 .kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}@media (min-width:600px){.kpis{grid-template-columns:repeat(4,1fr)}}
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:2px}.kl{font-size:12.5px;color:var(--mut)}.kv{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}.kv small,.big small{font-size:13px;font-weight:600;margin-left:2px;color:var(--mut)}
@@ -163,7 +173,7 @@ details summary{cursor:pointer;color:var(--acc);font-size:13.5px;padding:8px 0}
 .reload:focus-visible{outline:3px solid var(--fg);outline-offset:2px}.reload.busy{opacity:.7}
 .updated{font-size:12px;color:var(--mut);margin:0}
 .none{margin:0;color:var(--mut);font-size:13.5px;background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:12px}
-.views{display:flex;gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;width:max-content}.views a{padding:7px 16px;font-size:14px;color:var(--fg);text-decoration:none;background:var(--card)}.views a.on{background:var(--fg);color:var(--bg);font-weight:700}
+.vw{display:flex;flex-wrap:wrap;gap:8px}.views{display:flex;gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;width:max-content}.views a{padding:7px 13px;font-size:14px;color:var(--fg);text-decoration:none;background:var(--card)}.views a.on{background:var(--fg);color:var(--bg);font-weight:700}
 .users{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .user{display:grid;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;color:var(--fg);text-decoration:none}
 .user .uh{display:flex;justify-content:space-between;align-items:center;gap:8px}.user .id{font-weight:800;font-family:ui-monospace,monospace;font-size:15px}.user .srcl{font-size:12px;color:var(--mut)}
@@ -174,20 +184,25 @@ details summary{cursor:pointer;color:var(--acc);font-size:13.5px;padding:8px 0}
 .g.S{background:#7a1f1f;color:#fff}.g.A{background:#c0522d;color:#fff}.g.B{background:#d9b45a;color:#2a2010}.kg{font-size:12px;color:var(--mut);align-self:center}
 .rk li{grid-template-columns:52px 1fr 32px}.rk .t{display:flex;gap:4px;flex-wrap:wrap}
 .chart{margin:0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 12px 10px}
-${SITES.map((x, i) => `.chart .s${i}{background:${x[2]}}`).join('')}@media (prefers-color-scheme:dark){${SITES.map((x, i) => `.chart .s${i}{background:${x[3]}}`).join('')}}
-.rd{margin:0 0 14px;min-height:72px;display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;align-content:flex-start;font-size:13px;color:var(--mut)}.rd>b{font-size:20px;line-height:1.2;color:var(--fg);flex:1 0 50%}.rd .k b{color:var(--fg)}.rd .k i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+${SITES.map((x, i) => `.chart .s${i}{background:${x[2]}}`).join('')}${VISIT.map((x, i) => `.chart .f${i}{background:${x[1]}}`).join('')}@media (prefers-color-scheme:dark){${SITES.map((x, i) => `.chart .s${i}{background:${x[3]}}`).join('')}${VISIT.map((x, i) => `.chart .f${i}{background:${x[2]}}`).join('')}}
+.rd{margin:0 0 14px;min-height:72px;display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;align-content:flex-start;font-size:13px;color:var(--mut)}.rd>b{font-size:20px;line-height:1.2;color:var(--fg);flex:1 0 60%}.rd .k b{color:var(--fg)}.rd .k i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
 .plot{position:relative;height:220px;margin:0 0 24px 26px}.grid,.cols{position:absolute;inset:0}.gl{position:absolute;left:0;right:0;height:1px;background:var(--line)}.gl span{position:absolute;right:calc(100% + 6px);top:-8px;font:11px/16px system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--mut)}
 .cols{display:flex}.cols button{position:relative;flex:1 1 0;min-width:0;height:100%;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:3px}.cols button[aria-pressed=true]{background:color-mix(in srgb,var(--fg) 9%,transparent)}.cols button:focus-visible{outline:2px solid var(--acc)}
 .st{position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:min(24px,74%);display:flex;flex-direction:column;gap:2px;border-radius:4px 4px 0 0;overflow:hidden}.st i{flex:1 1 0;min-height:0}.thin .st{gap:1px;border-radius:1px 1px 0 0}
 .cols button>b{position:absolute;left:0;right:0;font-size:12px;line-height:18px;text-align:center}.cols em{position:absolute;top:calc(100% + 5px);left:50%;transform:translateX(-50%);font:11px/16px system-ui,sans-serif;color:var(--mut);white-space:nowrap}.cols em.e{left:auto;right:0;transform:none}
-.chart .lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px}.chart .lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}.chart .lg .z{color:var(--mut)}.chart .lg small{flex-basis:100%;color:var(--mut);font-size:11.5px}
+.chart .lg{font-size:12.5px;display:grid;gap:6px}.chart .lg div{display:flex;flex-wrap:wrap;gap:4px 14px}.chart .lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}.chart .lg .z{color:var(--mut)}.chart:not(.m1) .q1,.chart.m1 .q0{display:none!important}
+.by{display:flex;align-items:center;gap:6px;margin:0 0 10px;font-size:12.5px;color:var(--mut)}.by button{font:inherit;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--fg);cursor:pointer}.by button[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:700}
+.chart .lg small{color:var(--mut);font-size:11.5px}
 .daysep{font-size:12.5px;font-weight:700;color:var(--acc);margin:10px 0 0;border-bottom:1px solid var(--line);padding-bottom:2px}
 </style></head><body><main>
 `;
+/* 「全員／プレーした人」の切りかえ。画面全体（全体・ユーザー別）に効く */
+const playNav = (k, d, view) => { const u = `?key=${k}&days=${d.days}${view}${d.bots ? '&bots=1' : ''}`; return `<nav class="views" aria-label="絞り込み"><a${d.play ? ` href="${u}"` : ' class="on" aria-current="true"'}>全員</a><a${d.play ? ' class="on" aria-current="true"' : ` href="${u}&play=1"`}>プレーした人</a></nav>`; };
+const PLAY_NOTE = '<p class="period">プレーした人＝入門、場所、イベント、帰省、ガチャなど、ゲームを進めた記録がある人。日別のグラフと一覧はその日に、ほかの数字は期間内に進めた人です。</p>';
 /* phone-first admin page: summary numbers, one card per source (people → how far they got → came back), daily bars, shares, recent log */
 function page(d, key) {
   const k = encodeURIComponent(key), n = v => Number(v) || 0;
-  const bq = d.bots ? '&bots=1' : '';
+  const pq = d.play ? '&play=1' : '', bq = (d.bots ? '&bots=1' : '') + pq, who = d.play ? 'プレーした人' : '利用者';
   const tabs = [7, 30, 90].map(x => `<a href="?key=${k}&days=${x}${bq}"${x === d.days ? ' class="on" aria-current="page"' : ''}>${x}日</a>`).join('');
   const by = (rows, f) => Object.fromEntries((rows || []).map(r => [r.src, r]));
   const F = by(d.funnel), R = by(d.retention), B = by(d.basho);
@@ -195,7 +210,7 @@ function page(d, key) {
   for (const s of d.sources) { tot.users += n(s.users); tot.fresh += n(s.new_users); }
   for (const f of d.funnel) tot.started += n(f.started);
   for (const s of d.shares) tot.shares += n(s.shares);
-  const kpi = [['利用者', tot.users, '人'], ['新しく来た人', tot.fresh, '人'], ['入門した人', tot.started, '人'], ['シェア', tot.shares, '回']]
+  const kpi = [[who, tot.users, '人'], ['新しく来た人', tot.fresh, '人'], ['入門した人', tot.started, '人'], ['シェア', tot.shares, '回']]
     .map(([l, v, u]) => `<div class="kpi"><span class="kl">${l}</span><span class="kv">${v}<small>${u}</small></span></div>`).join('');
   const steps = [['loaded', '動いた'], ['created', '入門画面'], ['started', '入門'], ['played_basho', '場所'], ['juryo', '十両'], ['makuuchi', '幕内'], ['ozeki', '大関'], ['yokozuna', '横綱']];
   const cards = d.sources.length ? d.sources.map(s => {
@@ -207,8 +222,8 @@ function page(d, key) {
     return `<article class="src"><header><div><h3>${esc(s.src)}</h3>${lab ? `<p class="lab">${esc(lab)}</p>` : ''}</div><div class="big">${n(s.users)}<small>人</small></div></header>
       <p class="sub">新しく来た ${n(s.new_users)}人・ゲームが動いた回数 ${n(s.opens)}回</p><ul class="steps">${st}</ul>${ret}${bs}</article>`;
   }).join('') : '<p class="none">まだ記録がありません。ゲームを開いた人がいると、ここに流入元ごとに出ます。</p>';
-  const rows = bySite(d.daily, d.since, d.until), mx = Math.max(1, ...rows.map(r => r.n)), came = rows.filter(r => r.n).reverse();
-  const daily = came.length ? `<ul class="bars">${came.map(r => `<li><span class="d">${r.d}</span><span class="bar"><i style="--w:${Math.round(r.n * 100 / mx)}%"></i></span><b>${r.n}</b><span class="t">${r.v.map((v, i) => v ? SITES[i][1] + ' ' + v : '').filter(Boolean).join('・')}</span></li>`).join('')}</ul>` : '<p class="none">まだ記録がありません。</p>';
+  const rows = bySite(d.daily, d.since, d.until, d.play), mx = Math.max(1, ...rows.map(r => r.n)), came = rows.filter(r => r.n).reverse();
+  const daily = came.length ? `<ul class="bars">${came.map(r => `<li><span class="d">${r.d}</span><span class="bar"><i style="--w:${Math.round(r.n * 100 / mx)}%"></i></span><b>${r.n}</b><span class="t">新規 ${r.f[1]}・再訪 ${r.f[0]}｜${r.v.map((v, i) => v ? SITES[i][1] + ' ' + v : '').filter(Boolean).join('・')}</span></li>`).join('')}</ul>` : '<p class="none">まだ記録がありません。</p>';
   const shares = d.shares.length ? `<ul class="list">${d.shares.map(s => `<li><span>${esc(shareLab(s.detail))}</span><b>${n(s.shares)}回</b><small>${n(s.users)}人</small></li>`).join('')}</ul>` : '<p class="none">まだシェアはありません。昇進・優勝・引退の画面の「この記録をシェアする」で数えます。</p>';
   const RK = {}; for (const r of d.ranks || []) { const b = bp(r.detail); if (!b.div) continue; const x = RK[b.div] || (RK[b.div] = { n: 0, sum: {}, c: {} }); x.n++;
     for (const g of b.gs) { x.sum[g.k] = (x.sum[g.k] || 0) + g.v; x.c[g.k] = (x.c[g.k] || 0) + 1; } }
@@ -221,9 +236,9 @@ function page(d, key) {
   const li = r => `<li><span class="tm">${jst(r.created_at)}</span><span class="ev">${EV_LABEL[r.ev] || esc(r.ev)}</span><span class="dt">${r.ev === 'basho' ? bashoHtml(r.detail) : r.ev === 'land' || r.ev === 'open' ? '' : esc(r.ev === 'promo' ? (PROMO[r.detail] || r.detail) : r.ev === 'share' ? shareLab(r.detail) : ['life', 'kikyo', 'gacha', 'auto', 'tut'].includes(r.ev) ? actLab(r.ev, r.detail) : r.ev === 'love' ? String(r.detail).replace('｜', '：') : r.ev === 'start' ? String(r.detail || '').split('/').map(x => TYPE[x] || x).join('・') : r.detail)}</span><span class="who">${esc(r.src)}・${esc(r.vid)}${r.lang && r.lang !== 'ja' ? '・' + esc(r.lang) : ''}</span></li>`;
   const recent = d.recent.length ? `<ul class="log">${d.recent.slice(0, 15).map(li).join('')}</ul>` + (d.recent.length > 15 ? `<details><summary>もっと見る（${d.recent.length - 15}件）</summary><ul class="log">${d.recent.slice(15).map(li).join('')}</ul></details>` : '') : '<p class="none">まだ記録がありません。</p>';
   return HEAD('横綱への道 利用状況') + `<div class="top"><h1>横綱への道 利用状況</h1><nav class="tabs" aria-label="期間">${tabs}</nav></div>
-<nav class="views" aria-label="表示"><a class="on" aria-current="page">全体</a><a href="?key=${k}&days=${d.days}&view=users${bq}">ユーザー別</a></nav>
-<h2>日別の利用者（流入元別）</h2>${siteChart(rows)}
-<p class="period">${d.bots ? 'ボット・データセンターからの端末も含めています。 <a href="?key=' + k + '&days=' + d.days + '">人だけにする</a>' : 'ボット・データセンターからの端末は除いています。 <a href="?key=' + k + '&days=' + d.days + '&bots=1">含めて見る</a>'}</p>
+<div class="vw"><nav class="views" aria-label="表示"><a class="on" aria-current="page">全体</a><a href="?key=${k}&days=${d.days}&view=users${bq}">ユーザー別</a></nav>${playNav(k, d, '')}</div>
+<h2>日別の${who}</h2>${siteChart(rows, d.play)}${d.play ? PLAY_NOTE : ''}
+<p class="period">${d.bots ? 'ボット・データセンターからの端末も含めています。 <a href="?key=' + k + '&days=' + d.days + pq + '">人だけにする</a>' : 'ボット・データセンターからの端末は除いています。 <a href="?key=' + k + '&days=' + d.days + pq + '&bots=1">含めて見る</a>'}</p>
 <p class="updated">${jst(new Date().toISOString())} 時点（日本時間）</p>
 <button type="button" class="reload" id="reload" onclick="this.classList.add('busy');this.textContent='更新中…';location.reload()">↻ 更新</button>
 <p class="period">${esc(d.since)} 〜 ${esc(d.until)}（日本時間）。人数は端末ごと（同じ人でもスマホとパソコンなら2人）。</p>
@@ -231,7 +246,7 @@ function page(d, key) {
 <h2>流入元ごと</h2>${cards}
 <h2>いまの番付</h2>${rankSec}
 <h2>端末</h2>${(d.devs || []).length ? `<ul class="list">${d.devs.map(x => `<li><span>${esc(x.dev)}</span><b>${n(x.users)}人</b></li>`).join('')}</ul>` : '<p class="none">まだ記録がありません（11/9 から記録）。</p>'}
-<h2>日ごとの利用者</h2>${daily}
+<h2>日ごとの${who}</h2>${daily}
 <h2>シェア</h2>${shares}
 <h2>ゲーム内の出来事</h2>${acts}
 <h2>最近の記録</h2>${recent}
@@ -239,7 +254,7 @@ function page(d, key) {
 }
 
 /* ---------- per-user views ---------- */
-async function usersData(env, days, bots) {
+async function usersData(env, days, bots, play) {
   const since = day(new Date(Date.now() - (days - 1) * 86400e3));
   const r = await env.DB.prepare(`SELECT vid, MIN(src) AS src, MIN(created_at) AS first, MAX(created_at) AS last, COUNT(*) AS n, COUNT(DISTINCT day) AS days,
       SUM(ev='open') AS opens, SUM(ev='start') AS starts, SUM(ev='basho') AS basho, SUM(ev='share') AS shares, SUM(ev IN ('life','kikyo')) AS evs,
@@ -248,8 +263,8 @@ async function usersData(env, days, bots) {
       (SELECT u.dev FROM users u WHERE u.vid = e.vid) AS dev,
       (SELECT e4.detail FROM events e4 WHERE e4.vid = e.vid AND e4.ev = 'love' ORDER BY e4.id DESC LIMIT 1) AS love,
       (SELECT e2.detail FROM events e2 WHERE e2.vid = e.vid AND e2.ev = 'basho' ORDER BY e2.id DESC LIMIT 1) AS lastBasho
-    FROM events e WHERE vid IN (SELECT DISTINCT vid FROM events WHERE day >= ?1)${noBots(bots)} GROUP BY vid ORDER BY last DESC LIMIT 300`).bind(since).all();
-  return { since, until: day(), days, bots: !!bots, users: r.results || [] };
+    FROM events e WHERE vid IN (SELECT DISTINCT vid FROM events WHERE day >= ?1)${noBots(bots)}${onlyPlay(play, since)} GROUP BY vid ORDER BY last DESC LIMIT 300`).bind(since).all();
+  return { since, until: day(), days, bots: !!bots, play: !!play, users: r.results || [] };
 }
 /* 恋愛の記録「妻｜幼なじみの遥」→ 表示「妻：幼なじみの遥」（別れたあとは「いまは独り（前：…）」） */
 const loveLab = d => { const [a, b] = String(d || '').split('｜'); return a === '別れた' ? 'いまは独り（前：' + esc(b || '') + '）' : '<b>' + esc(a) + '</b>：' + esc(b || ''); };
@@ -259,7 +274,7 @@ const stage = u => Number(u.promo) >= 4 ? ['横綱', 'c4'] : Number(u.promo) ===
   : Number(u.basho) > 0 ? ['場所を戦った', ''] : Number(u.starts) > 0 ? ['入門した', ''] : Number(u.opens) > 0 ? ['動いた', ''] : ['来ただけ', ''];
 function usersPage(D, key) {
   const k = encodeURIComponent(key), n = v => Number(v) || 0;
-  const bq = D.bots ? '&bots=1' : '';
+  const pq = D.play ? '&play=1' : '', bq = (D.bots ? '&bots=1' : '') + pq;
   const tabs = [7, 30, 90].map(x => `<a href="?key=${k}&days=${x}&view=users${bq}"${x === D.days ? ' class="on" aria-current="page"' : ''}>${x}日</a>`).join('');
   const list = D.users.length ? `<ul class="users">${D.users.map(u => { const [sl, sc] = stage(u), lab = srcLab(u.src);
     return `<li><a class="user" href="?key=${k}&days=${D.days}&user=${encodeURIComponent(u.vid)}"><div class="uh"><span><span class="id">${esc(String(u.vid).slice(0, 6))}</span> <span class="srcl">${esc(u.src)}${lab ? '（' + esc(lab) + '）' : ''}</span></span><span class="chip ${sc}">${sl}</span></div>
@@ -271,11 +286,11 @@ function usersPage(D, key) {
       <p class="ln">場所 ${n(u.basho)}回・イベント ${n(u.evs)}回${n(u.shares) ? '・シェア ' + n(u.shares) + '回' : ''}${u.lang && u.lang !== 'ja' ? '・' + esc(u.lang) : ''}</p>
       <span class="go">記録を見る →</span></a></li>`; }).join('')}</ul>` : '<p class="none">この期間に来た人はまだいません。</p>';
   return HEAD('横綱への道 ユーザー別') + `<div class="top"><h1>横綱への道 利用状況</h1><nav class="tabs" aria-label="期間">${tabs}</nav></div>
-<nav class="views" aria-label="表示"><a href="?key=${k}&days=${D.days}${bq}">全体</a><a class="on" aria-current="page">ユーザー別</a></nav>
-<p class="period">${D.bots ? 'ボット・データセンターからの端末も含めています。 <a href="?key=' + k + '&days=' + D.days + '&view=users">人だけにする</a>' : 'ボット・データセンターからの端末は除いています。 <a href="?key=' + k + '&days=' + D.days + '&view=users&bots=1">含めて見る</a>'}</p>
+<div class="vw"><nav class="views" aria-label="表示"><a href="?key=${k}&days=${D.days}${bq}">全体</a><a class="on" aria-current="page">ユーザー別</a></nav>${playNav(k, D, '&view=users')}</div>
+<p class="period">${D.bots ? 'ボット・データセンターからの端末も含めています。 <a href="?key=' + k + '&days=' + D.days + '&view=users' + pq + '">人だけにする</a>' : 'ボット・データセンターからの端末は除いています。 <a href="?key=' + k + '&days=' + D.days + '&view=users' + pq + '&bots=1">含めて見る</a>'}</p>
 <p class="updated">${jst(new Date().toISOString())} 時点（日本時間）・${D.users.length}人（新しく動いた順）</p>
 <button type="button" class="reload" onclick="this.classList.add('busy');this.textContent='更新中…';location.reload()">↻ 更新</button>
-<p class="period">${esc(D.since)} 〜 ${esc(D.until)} に来た人。番号は端末ごとのランダムな番号の先頭6文字です。</p>
+<p class="period">${esc(D.since)} 〜 ${esc(D.until)} に${D.play ? 'プレーした' : '来た'}人。番号は端末ごとのランダムな番号の先頭6文字です。</p>
 ${list}<div style="height:64px"></div></main></body></html>`;
 }
 async function userPage(env, vid, key, days) {
@@ -328,7 +343,7 @@ export default {
       const hit = MEMO.get(url.search); if (hit && Date.now() - hit.t < 20e3 && url.pathname === '/admin') return new Response(hit.html, H);
       try {
       if (!IDX) { await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_events_vid_ev ON events(vid, ev, detail)').run(); IDX = true; }
-      const html = await adminHtml(env, url, key, days); if (url.pathname === '/stats') return Response.json(await stats(env, days, url.searchParams.get('bots') === '1'));
+      const html = await adminHtml(env, url, key, days); if (url.pathname === '/stats') return Response.json(await stats(env, days, url.searchParams.get('bots') === '1', url.searchParams.get('play') === '1'));
       if (MEMO.size > 50) MEMO.clear(); MEMO.set(url.search, { t: Date.now(), html }); return new Response(html, H);
       } catch (e) { const m = String(e && e.message || e), lim = /exceeded|limit/i.test(m);
         return new Response(HEAD('横綱への道 利用状況') + `<h1>利用状況を読み込めませんでした</h1><p class="none">${lim ? 'データベース（Cloudflare D1 の無料枠）の1日に読める量の上限に達しています。日本時間の朝9時（UTC 0時）に戻ります。' : esc(m.slice(0, 200))}</p></main></body></html>`, { status: 503, headers: H.headers }); }
@@ -339,7 +354,7 @@ export default {
 async function adminHtml(env, url, key, days) {
       if (url.pathname === '/stats') return '';
       if (url.searchParams.get('user')) return await userPage(env, url.searchParams.get('user').slice(0, 40), key, days);
-      const bots = url.searchParams.get('bots') === '1';
-      if (url.searchParams.get('view') === 'users') return usersPage(await usersData(env, days, bots), key);
-      return page(await stats(env, days, bots), key);
+      const bots = url.searchParams.get('bots') === '1', play = url.searchParams.get('play') === '1';
+      if (url.searchParams.get('view') === 'users') return usersPage(await usersData(env, days, bots, play), key);
+      return page(await stats(env, days, bots, play), key);
 }
