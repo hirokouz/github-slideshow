@@ -56,6 +56,8 @@ html,n=re.subn(r"\{const l=document\.createElement\('link'\);l\.rel='stylesheet'
 html=html.replace('<style>','<style>\n'+face,1)
 html,n=re.subn(r'\?from=share','?from='+{'embed':'game16'}.get(SITE,SITE)+'_share',html);assert n>=2,n  # links shared from this copy are counted apart
 assert 'fonts.g' not in html
+assert html.count('const COPY=false')==1 and html.count('?from=copy')==1  # no automatic ホーム画面に追加; its link to the game's own page is counted per site
+html=html.replace('const COPY=false','const COPY=true').replace('?from=copy','?from='+{'embed':'game16'}.get(SITE,SITE))
 if SITE=='embed':
     LIVE=r"/(^|\.)yokozuna-sumo\.pages\.dev$/.test(location.hostname)"  # what switches on the log, the crash report and the service worker
     assert html.count(LIVE)==3;html=html.replace(LIVE,'false');assert 'test(location.hostname)' not in html

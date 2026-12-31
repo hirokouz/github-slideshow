@@ -32,6 +32,12 @@ body{background-color:var(--ai);
 button,input{font:inherit;color:inherit}
 /* iPhone: a quick second tap must never zoom the page (pinch zoom still works). While mashing, two thumbs must not pinch or scroll either */
 *{touch-action:manipulation}
+/* keyboard play: the cursor, and the key to press on the bout buttons */
+body.kb :focus,body.kb label:focus-within{outline:3px solid #7fd4ff!important;outline-offset:2px;box-shadow:0 0 0 2px #0d1430}
+body.kb label:focus-within input:not(:only-child):focus{outline:0!important;box-shadow:none}body.kb .kbedit{background:#dff4ff!important}
+.kbhint{display:none;font-size:11.5px;text-align:center;margin:0}@media (hover:hover) and (pointer:fine){.kbhint{display:block}}
+body.kb #tachiBtn::after,body.kb #miniBtns button::after{content:'Space';font:700 11px/1 "Zen Kaku Gothic New",sans-serif;border:1px solid currentColor;border-radius:4px;padding:2px 6px;margin-left:8px;vertical-align:middle;opacity:.85}
+body.kb #miniBtns .dir:first-child::after{content:'A ←'}body.kb #miniBtns .dir:last-child::after{content:'→ D'}
 body.mashing #sBout *,body.mashlock #sBout *{touch-action:none}
 #sBout{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 button{cursor:pointer;-webkit-user-select:none;user-select:none}
@@ -558,6 +564,7 @@ body.mashlock label.auto,body.mashlock .fixrow{pointer-events:none;opacity:.5}
     </script>
     <button class="primary booting" id="quickBtn"><span id="quickLbl">すぐ遊ぶ</span><small id="quickSub">無料・登録なし。押したらすぐ最初の取組へ</small></button>
     <button class="ghost booting" id="newBtn">名前や顔を選んで入門する</button>
+    <p class="muted kbhint">キーボード：方向キー・WASDで選ぶ／Space・Enterで決定／Escで戻る</p>
     <script>if(window.__first){document.getElementById('quickLbl').textContent='はっけよい！';document.getElementById('quickSub').textContent='無料・登録なし。1番 約15秒';document.getElementById('newBtn').textContent='名前や顔を選んで始める';}</script>
     <div class="shots" id="tShots">
       <figure><img src="shots/bout.webp" width="360" height="420" loading="lazy" alt=""><figcaption><b>取組</b>作戦を選び、連打とタイミングで勝つ</figcaption></figure>
@@ -663,7 +670,7 @@ body.mashlock label.auto,body.mashlock .fixrow{pointer-events:none;opacity:.5}
       <div class="recseg two" id="recSeg"><button type="button" data-r="log">部屋の話</button><button type="button" data-r="ach">実績</button></div>
       <div data-p="cards"><p class="muted" style="font-size:12.5px;margin:0 0 8px">付けたカードの効果が、稽古と取組に効く（3枚まで）。</p><div class="deck" id="hDeck"></div></div>
       <div data-p="hist" class="washi"><div class="histbox"><table class="hist" id="hHist"></table></div></div>
-      <div data-p="log"><div class="log" id="hLog"></div><p class="label" style="margin-top:12px">いま効いている出来事</p><div class="log" id="hBuffs"></div></div>
+      <div data-p="log"><div class="log" id="hLog"></div><p class="label" style="margin-top:12px">いま効いている出来事</p><div class="log" id="hBuffs"></div><button type="button" class="ghost" id="a2hsBtn" style="margin-top:14px;font-size:13px;padding:9px 10px">ホーム画面に追加する方法</button></div>
       <div data-p="ach"><div class="achs" id="hAch"></div></div>
       <div data-p="share" class="shbox"><img id="shImg" alt="シェア用の画像"><p class="muted" id="shNote"></p>
         <button type="button" class="primary" id="shGo">画像つきでシェア</button>
@@ -3754,15 +3761,21 @@ $('enterBtn').addEventListener('click',()=>{if(editing)closeEdit(true);else ente
 /* ホーム画面に追加: after the 3rd basho, once per device, unless it already runs as an app. Android Chrome gets the real install
    prompt; iPhone Safari gets the steps; in-app browsers (LINE, X, Instagram...) are told to open the game in Safari / Chrome first */
 let a2hsEvt=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();a2hsEvt=e;});
-function a2hsMaybe(){try{if(!st||st.b<3||localStorage.getItem('ykz-a2hs'))return;
-  if(matchMedia('(display-mode: standalone)').matches||navigator.standalone||/[?&]from=(android|pwa)/.test(location.search))return;}catch(e){return;}
+/* Copies shown inside another site (build_meguring.py sets COPY) never bring this up by themselves: it is only in 記録 */
+const COPY=false,FRAMED=COPY||(()=>{try{return self!==top;}catch(e){return true;}})();
+const isApp=()=>{try{return matchMedia('(display-mode: standalone)').matches||!!navigator.standalone||/[?&]from=(android|pwa)/.test(location.search);}catch(e){return false;}};
+$('a2hsBtn').hidden=isApp();$('a2hsBtn').addEventListener('click',()=>{closeSheet();a2hsShow();$('a2hsBar').dataset.menu='1';LOG('a2hs','menu');});
+function a2hsMaybe(){try{if(FRAMED||!st||st.b<3||isApp()||localStorage.getItem('ykz-a2hs'))return;localStorage.setItem('ykz-a2hs','1');}catch(e){return;}
+  a2hsShow();LOG('a2hs','shown');}
+function a2hsShow(){
   const ua=navigator.userAgent,inApp=/ Line\/|Instagram|FBAN|FBAV|Twitter|; wv\)/.test(ua),ios=/iPhone|iPad/.test(ua);
-  const t=inApp?Tj('SafariやChromeで開くと、このゲームをスマホのホーム画面に追加できます。次からアイコンひとつで、続きから遊べます。')
+  const t=FRAMED?Tj('ゲームだけのページを開くと、ホーム画面に追加できます。いまの記録は、最初の画面の「データの引き継ぎ」で移せます。')
+    :inApp?Tj('SafariやChromeで開くと、このゲームをスマホのホーム画面に追加できます。次からアイコンひとつで、続きから遊べます。')
     :a2hsEvt?Tj('ホーム画面に追加すると、アプリのようにアイコンひとつで続きから遊べます。')
     :ios?Tj('ホーム画面に追加すると、アプリのようにアイコンひとつで続きから遊べます。\n画面下の［共有］ボタン →［ホーム画面に追加］')
     :Tj('ホーム画面に追加すると、アプリのようにアイコンひとつで続きから遊べます。\nブラウザのメニュー →［ホーム画面に追加］');
-  $('a2hsTxt').textContent=t;$('a2hsGo').textContent=a2hsEvt?Tj('追加する'):Tj('わかった');$('a2hsBar').hidden=false;try{localStorage.setItem('ykz-a2hs','1');}catch(e){}LOG('a2hs','shown');}
-$('a2hsGo').addEventListener('click',async()=>{$('a2hsBar').hidden=true;if(a2hsEvt){try{a2hsEvt.prompt();const r=await a2hsEvt.userChoice;LOG('a2hs',r&&r.outcome==='accepted'?'ok':'no');}catch(e){}a2hsEvt=null;}else LOG('a2hs','ok');});
+  $('a2hsTxt').textContent=t;$('a2hsGo').textContent=FRAMED?Tj('ページを開く'):a2hsEvt?Tj('追加する'):Tj('わかった');$('a2hsBar').hidden=false;}
+$('a2hsGo').addEventListener('click',async()=>{$('a2hsBar').hidden=true;if(FRAMED)window.open(SITE+'?from=copy','_blank','noopener');else if(a2hsEvt){try{a2hsEvt.prompt();const r=await a2hsEvt.userChoice;LOG('a2hs',r&&r.outcome==='accepted'?'ok':'no');}catch(e){}a2hsEvt=null;}else LOG('a2hs','ok');});
 $('a2hsNo').addEventListener('click',()=>{$('a2hsBar').hidden=true;LOG('a2hs','no');});
 /* 入門し直す (before the first basho only): the rikishi is removed and the create screen opens again. Cards, achievements and
    the other rikishi stay. His money goes back to the stable minus the 300 支度金 the next recruit receives, so it cannot be farmed. */
@@ -3778,18 +3791,19 @@ $('editBtn').addEventListener('click',openEdit);
 $('bashoBtn').addEventListener('click',startBasho);
 $('toTitle').addEventListener('click',()=>{persist();renderTitle();});
 try{history.replaceState({scr:'base'},'');history.pushState({scr:'sTitle'},'');}catch(e){}
+function goBack(){
+  if(cur==='sGacha')gachaBack();
+  else if(cur==='sCreate'){if(editing)closeEdit(false);else renderTitle();}
+  else if(cur==='sHome'){persist();renderTitle();}
+  else if(cur==='sResult')$('backHome').click();
+  else if(cur==='sBout'||cur==='sKikyo')toast(cur==='sBout'?Tj('取組中は戻れません。最後まで取りきろう'):Tj('選んでから進もう'));
+}
 addEventListener('popstate',()=>{
   // close an open sheet or tutorial first
   if(!$('sheet').hidden){closeSheet();history.pushState({scr:cur},'');return;}
   if(!$('tut').hidden){endTut();history.pushState({scr:cur},'');return;}
   if(cur==='sTitle'&&history.state&&history.state.scr==='base'){toast(Tj('もう一度「戻る」を押すとゲームを閉じます'));return;}
-  navBack=true;try{
-    if(cur==='sGacha')gachaBack();
-    else if(cur==='sCreate'){if(editing)closeEdit(false);else renderTitle();}
-    else if(cur==='sHome'){persist();renderTitle();}
-    else if(cur==='sResult')$('backHome').click();
-    else if(cur==='sBout'||cur==='sKikyo')toast(cur==='sBout'?Tj('取組中は戻れません。最後まで取りきろう'):Tj('選んでから進もう'));
-  }finally{navBack=false;}
+  navBack=true;try{goBack();}finally{navBack=false;}
   if(cur!=='sTitle')history.pushState({scr:cur},'');   // keep a step to go back to, so the browser never leaves the game
 });
 document.querySelectorAll('.strats button').forEach(b=>b.addEventListener('click',()=>choose(b.dataset.s)));
@@ -3803,7 +3817,6 @@ $('kDone').addEventListener('click',()=>nextAfterEvent());
 for(const id of ['kShare','kShot'])$(id).addEventListener('click',()=>{SND.play('pluck');doShare();});
 $('shGo').addEventListener('click',shareGo);$('shSave').addEventListener('click',shareSave);$('shX').addEventListener('click',shareX);
 $('sheetX').addEventListener('click',closeSheet);$('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet();});
-addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet();});
 const REC_T={hist:'星取表',log:'部屋の話',ach:'実績'};
 document.querySelectorAll('.tabs [data-sheet]').forEach(b=>b.addEventListener('click',()=>openSheet(b.dataset.sheet,REC_T[b.dataset.sheet])));
 for(const b of $('recSeg').children)b.addEventListener('click',()=>openSheet(b.dataset.r,REC_T[b.dataset.r]));
@@ -3934,7 +3947,81 @@ addEventListener('resize',()=>{if(!$('tut').hidden)showTut();});
 $('autoOff').addEventListener('click',()=>autoStop(Tj('オート成長を止めました')));
 $('autoChk').addEventListener('change',e=>{autoMode=e.target.checked;
   if(autoMode&&anim){if(anim.phase==='ready'||anim.phase==='intro')choose(counterOf(B.opp.style));else if(anim.phase==='tachi'){$('bTachi').hidden=true;resolve('normal');}else if(anim.phase==='done')nextBout();}});
-addEventListener('keydown',e=>{if(e.code==='Space'&&anim&&anim.phase==='tachi'){e.preventDefault();tachi();}});
+/* ---------- keyboard play (PC) ----------
+   Arrow keys / WASD move a cursor (the real focus) over whatever can be pressed on the current screen, Space / Enter press it, Esc goes
+   back. In a bout Space / Enter is the charge, the mash and the timing press, and A D / ← → are the left and right dodge.
+   body.kb = the keyboard is being used: it shows the cursor and the key names, and any tap or click switches it off again */
+const KB=(()=>{
+  const DIR={ArrowUp:'U',ArrowDown:'D',ArrowLeft:'L',ArrowRight:'R',KeyW:'U',KeyS:'D',KeyA:'L',KeyD:'R'},OK=['Space','Enter','NumpadEnter'];
+  const PRESS='button,summary,a[href],input:not([type=file]),select,textarea,[role=button],#hSpk',FIXED=['langBtn','sndBtn','updBar','a2hsBar'];
+  let key='',since=0,edit=null,last=null;const mem={};
+  const on=()=>document.body.classList.contains('kb'),phase=()=>cur==='sBout'&&anim?anim.phase:'';
+  const typing=e=>e.matches('textarea,input[type=text]'),boxOf=e=>((e.matches('input')&&!typing(e)&&e.type!=='range'&&e.closest('label'))||e).getBoundingClientRect();
+  const seen=e=>{if(e.disabled||!e.getClientRects().length)return false;const d=e.closest('details:not([open])');return !d||(e.tagName==='SUMMARY'&&e.parentElement===d);};
+  const root=()=>!$('tut').hidden?$('tut'):autoGrow?$('autoBar'):!$('sheet').hidden?$('sheet'):!$('a2hsBar').hidden&&$('a2hsBar').dataset.menu?$('a2hsBar'):$(cur); // opened from 記録: the cursor goes there
+  const items=()=>{const r=root(),list=[...r.querySelectorAll(PRESS+',.pickable')];if(r===$(cur))for(const id of FIXED){const f=$(id);list.push(...(f.matches('button')?[f]:f.querySelectorAll('button')));}return list.filter(seen);};
+  const fixed=e=>FIXED.some(id=>$(id).contains(e));
+  const sign=e=>e.id||[e.tagName,e.dataset.s||e.dataset.sheet||e.dataset.r||e.dataset.a||e.dataset.lang||e.dataset.bgm||'',e.name||'',e.value||'',e.getAttribute('aria-label')||(e.querySelector('b')||e).textContent].join('|');
+  /* changes whenever the player is looking at something new: the cursor then starts from the main button of that screen */
+  const where=()=>{const r=root();if(r===$('tut'))return'tut'+tutI;if(r===$('autoBar'))return'auto';if(r===$('a2hsBar'))return'sheet-a2hs';
+    if(r===$('sheet'))return'sheet'+[...r.querySelectorAll('[data-p]')].filter(p=>!p.hidden).map(p=>p.dataset.p);
+    if(cur==='sBout')return'sBout'+(autoMode?'auto':(B?B.day:'')+({ready:'intro'}[phase()]||phase()));
+    return cur+(cur==='sKikyo'?$('kEvName').textContent+$('kDone').hidden+(RT?RT.i:''):'');};
+  const first=()=>{const q=(...s)=>{for(const x of s){const e=[...root().querySelectorAll(x)].find(seen);if(e)return e;}return null;},r=root();
+    if(r===$('tut'))return q('#tutNext');if(r===$('autoBar'))return q('#autoOff');if(r===$('a2hsBar'))return q('#a2hsGo');
+    if(r===$('sheet'))return q('#recSeg .on','[data-p]:not([hidden]) button.primary','[data-p]:not([hidden]) :is(button,input,.pickable)','#sheetX');
+    return{sTitle:()=>q('#quickBtn','.rk-card.active .go','.rk-card .go','#newBtn'),sCreate:()=>q('.aipick .on','.aipick button','#enterBtn'),sHome:()=>q('#bashoBtn','.acts .rec','.acts button'),
+      sBout:()=>autoMode?q('#autoChk'):{intro:()=>q('.strats .rec','.strats button'),ready:()=>q('.strats .rec','.strats button'),tachi:()=>q('#tachiBtn'),mini:()=>q('#miniBtns button'),edge:()=>q('#miniBtns button'),done:()=>q('#nextBtn')}[phase()]?.(),
+      sResult:()=>q('#backHome'),sGacha:()=>q('#g1','#gBackTop'),sKikyo:()=>q('#kChoices button','#kDone')}[cur]?.()||null;};
+  const view=()=>{const s=$('sheet');return s.contains(last)&&!s.hidden?s.querySelector('.sheet-in'):null;};
+  const put=e=>{if(!e)return;last=e;if(e.tabIndex<0&&!e.hasAttribute('tabindex'))e.tabIndex=-1;e.focus({preventScroll:true});if(!fixed(e)&&!$('tut').contains(e)){const l=e.closest('label');(l||e).scrollIntoView({block:'nearest'});}};
+  /* the cursor: kept while its button is there, moved when the screen changes or the button is drawn again */
+  function sync(){const w=where(),a=document.activeElement,list=items();
+    if(w!==key){const back=/^(sheet|tut)/.test(key)&&!/^(sheet|tut)/.test(w)&&mem[w],e=back&&list.find(x=>sign(x)===back);key=w;since=performance.now();edit=null;const f=e||first();if(f)put(f);else if(a&&a!==document.body)a.blur();}
+    else if(!list.includes(a)){edit=null;const s=mem[w],e=(s&&list.find(x=>sign(x)===s))||first();if(e&&(e!==a))put(e);}
+    const now=document.activeElement;if(items().includes(now)){last=now;mem[key]=sign(now);}return last;}
+  function move(d){const a=document.activeElement,list=items();if(!list.includes(a)){put(first());return;}
+    const v=d==='U'||d==='D',s=d==='U'||d==='L'?-1:1,A=boxOf(a),mid=(r,x)=>x?(r.left+r.right)/2:(r.top+r.bottom)/2;
+    const near=l=>{let best=null,bs=1e9;for(const e of l){if(e===a)continue;const r=boxOf(e),far=s*(mid(r,!v)-mid(A,!v));if(far<4)continue;
+        const step=v?(s>0?r.top-A.bottom:A.top-r.bottom):(s>0?r.left-A.right:A.left-r.right);if(step<-Math.min(v?r.height:r.width,v?A.height:A.width)/2)continue;
+        const side=v?Math.max(0,r.left-A.right,A.left-r.right):Math.max(0,r.top-A.bottom,A.top-r.bottom);if(!v&&side>0)continue; // left and right stay in the row
+        const sc=Math.max(0,step)+side*.6+Math.abs(mid(r,v)-mid(A,v))*.15;if(sc<bs){bs=sc;best=e;}}return best;};
+    let e=near(list.filter(x=>fixed(x)===fixed(a)));if(!e&&v)e=near(list);
+    if(v&&(!e||!fixed(e))&&!fixed(a)){const sh=view(),box=sh?sh.getBoundingClientRect():{top:0,bottom:innerHeight},h=box.bottom-box.top,r=e&&boxOf(e); // something to read lies in between, or nothing more to press: scroll first
+      if(!e||(s>0?r.top-box.bottom:box.top-r.bottom)>h*.25){const o=sh||document.scrollingElement,was=o.scrollTop;o.scrollBy({top:s*h*.5});if(o.scrollTop!==was||!e)return;}}
+    if(e){if(v&&s<0&&fixed(e))scrollTo(0,0);put(e);mem[key]=sign(e);}}
+  function turn(e,n){if(e.tagName==='SELECT')e.selectedIndex=clamp(e.selectedIndex+n,0,e.options.length-1);else n>0?e.stepUp(2):e.stepDown(2);
+    e.dispatchEvent(new Event('input',{bubbles:true}));if(e.tagName==='SELECT')e.dispatchEvent(new Event('change',{bubbles:true}));}
+  function back(){if(!$('tut').hidden)endTut();else if(autoGrow)autoStop(Tj('オート成長を止めました'));else if(!$('sheet').hidden)closeSheet();else if(!$('a2hsBar').hidden)$('a2hsNo').click();else goBack();}
+  addEventListener('keydown',()=>{sndWasReady=SND.ready();setTimeout(sndUI,50);},true); // the first key press also switches the sound on, as the first tap does
+  addEventListener('keydown',e=>{
+    if(e.ctrlKey||e.altKey||e.metaKey)return;const a=document.activeElement,c=e.code,d=DIR[c],ok=OK.includes(c),p=phase();
+    if(e.isComposing||e.keyCode===229){if(a&&typing(a))edit=a;return;}
+    if(!on()&&a&&a!==document.body&&(typing(a)||a.tagName==='SELECT')&&c!=='Tab')return; // clicked with the mouse: the field works as usual
+    if(c==='Tab'){document.body.classList.add('kb');return;}
+    if(a&&edit===a&&!(typing(a)&&c==='Escape')){ // changing a value: arrows turn it, Enter or Esc ends it
+      if(typing(a)){if(a.tagName==='TEXTAREA'||!['Enter','NumpadEnter','ArrowUp','ArrowDown'].includes(c))return;edit=null;e.preventDefault();a.classList.remove('kbedit');if(d)move(d);return;}
+      e.preventDefault();if(d)turn(a,d==='U'||d==='L'?-1:1);else if(ok||c==='Escape'){edit=null;a.classList.remove('kbedit');}return;}
+    if(!d&&!ok&&c!=='Escape'){if(a&&typing(a)&&e.key.length===1){edit=a;a.classList.add('kbedit');}return;}
+    e.preventDefault();const was=on();document.body.classList.add('kb');
+    if(c==='Escape'){if(e.repeat)return;if(a&&edit===a){edit=null;a.classList.remove('kbedit');return;}back();sync();return;}
+    const free=$('tut').hidden&&$('sheet').hidden&&!autoGrow&&!autoMode;
+    if(free&&p==='tachi'){if(ok&&!e.repeat)tachi();sync();return;}
+    if(free&&(p==='mini'||p==='edge')){if(!e.repeat){if(anim.g==='waza'){if(d==='L'||d==='R')miniInput(d);}else if(ok)miniInput('tap');}sync();return;}
+    if(free&&p==='clash')return;
+    const same=key===where();sync();const t=document.activeElement;
+    if(d){if(!was||!same)return;if(t.type==='range'&&(d==='L'||d==='R'))turn(t,d==='L'?-1:1);else move(d);return;} // the first arrow only shows where the cursor is
+    if(e.repeat||!items().includes(t)||document.body.classList.contains('mashlock'))return;
+    if(!was&&!t.matches('.primary,.tut-next'))return;
+    if(was&&performance.now()-since<250)return; // a quick double press must not answer the screen that has just opened
+    if(typing(t)||t.tagName==='SELECT'){edit=t;t.classList.add('kbedit');if(typing(t))t.select();return;}
+    if(t.type!=='range')t.click();setTimeout(sync,0);});
+  addEventListener('keyup',e=>{const a=document.activeElement;if(e.code==='Space'&&on()&&!(a&&typing(a)))e.preventDefault();}); // Firefox would press a focused button a second time here
+  addEventListener('focusout',e=>{if(e.target.classList)e.target.classList.remove('kbedit');});
+  addEventListener('pointerdown',()=>{document.body.classList.remove('kb');edit=null;},{capture:true,passive:true});
+  setInterval(()=>{if(on()&&document.hasFocus()&&!(edit&&edit===document.activeElement))sync();},100);
+  return{where};
+})();
 
 renderTitle();requestAnimationFrame(loop);
 // switched language in the middle of play: come straight back to the training room

@@ -1178,5 +1178,9 @@ window.I18N_EN=window.I18N_EN||{};window.I18N_EN.S={
 "、うれしい1勝目。めざすは横綱だ！": " has a first win. Next stop: Yokozuna!",
 "名前と顔を変える": "Change name and face",
 "入門する": "Join the stable",
-"白い輪が金の輪に重なった瞬間に立つ。早すぎると「待った」": "Charge when the white ring meets the gold ring. Too early is a false start."
+"白い輪が金の輪に重なった瞬間に立つ。早すぎると「待った」": "Charge when the white ring meets the gold ring. Too early is a false start.",
+"ゲームだけのページを開くと、ホーム画面に追加できます。いまの記録は、最初の画面の「データの引き継ぎ」で移せます。": "Open the game on its own page to add it to your home screen. Move your save with the transfer code on the title screen.",
+"ページを開く": "Open page",
+"ホーム画面に追加する方法": "Add to home screen",
+"キーボード：方向キー・WASDで選ぶ／Space・Enterで決定／Escで戻る": "Keyboard: arrows or WASD to choose, Space or Enter to confirm, Esc to go back"
 };

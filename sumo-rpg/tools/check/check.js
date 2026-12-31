@@ -24,8 +24,8 @@ function serve(dir){const missing=[];const s=http.createServer((q,r)=>{let p=dec
     r.writeHead(200,{'content-type':TYPES[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r);});
   return new Promise(ok=>s.listen(0,'127.0.0.1',()=>ok({url:'http://localhost:'+s.address().port,missing,close:()=>s.close()})));}
 
-async function visitor(browser,srv,save){
-  const c=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,locale:'ja-JP',serviceWorkers:'block'});
+async function visitor(browser,srv,save,pc){
+  const c=await browser.newContext({...(pc?{viewport:{width:1000,height:720}}:{viewport:{width:390,height:844},hasTouch:true,isMobile:true}),locale:'ja-JP',serviceWorkers:'block'});
   const pg=await c.newPage(),errors=[],outside=new Set();let bytes=0; // without the pictures and music, which load in the background after the game has started
   pg.on('pageerror',e=>errors.push(e.message));
   pg.on('response',async r=>{try{if(r.url().startsWith(srv.url)&&!/\/(art|bgm|shots)\//.test(r.url()))bytes+=(await r.body()).length;}catch(e){}});
@@ -79,6 +79,26 @@ const TESTS={
     await v.pg.goto(srv.url+'/embed');await v.pg.waitForSelector('#quickBtn:not(.booting)',{timeout:15000});await v.pg.click('#quickBtn');await v.pg.waitForSelector('#sBout:not([hidden])',{timeout:10000});
     must(!v.outside.size,'通信しようとした先：'+[...v.outside].join('、'));must(!/<body[\s>]/i.test(read(d,'embed.html')),'body タグがある（アクセス解析が自動で付く）');must(/\/embed\n\s+Content-Security-Policy/.test(read(d,'_headers')),'_headers に /embed の通信制限がない');
     clean(v);}finally{await v.close();}},
+  async 'キーボードだけで、入門から次の場所の前まで遊べる'(b,srv){const v=await visitor(b,srv,null,true),kb=v.pg.keyboard,at=()=>v.pg.evaluate(()=>{const a=document.activeElement;return a.id||a.dataset.s||a.dataset.sheet||a.className;});try{
+    await v.pg.goto(srv.url+'/embed');await v.pg.waitForSelector('#quickBtn:not(.booting)',{timeout:15000});await kb.press('Space');await v.pg.waitForSelector('#sBout:not([hidden])',{timeout:5000});
+    for(const end=Date.now()+75000;;){must(Date.now()<end,'キーだけでは進まない（画面 '+await v.screen()+'、位置 '+await at()+'）');
+      if(await v.pg.evaluate(()=>!document.getElementById('sHome').hidden&&document.getElementById('tut').hidden&&!document.getElementById('bashoBtn').disabled))break;
+      await kb.press('Space');await v.pg.waitForTimeout(130);}
+    await v.pg.waitForTimeout(200);must(await at()==='bashoBtn','稽古のあとの位置が '+await at());
+    await kb.press('KeyS');const tab=await at();await kb.press('KeyA');await kb.press('ArrowLeft');await kb.press('ArrowLeft');must(await at()==='hist','下のメニューに移れない（'+tab+' → '+await at()+'）');
+    await kb.press('KeyD');await kb.press('Enter');await v.pg.waitForSelector('#sheet:not([hidden]) #hLog',{timeout:2000});await kb.press('Escape');must(await v.pg.isHidden('#sheet'),'Escで閉じない');must(await at()==='log','閉じたあとの位置が '+await at());
+    await kb.press('Escape');must(await v.screen()==='sTitle','Escで最初の画面に戻らない');clean(v);return active(await v.roster()).name;}finally{await v.close();}},
+  async '取組の左右のキーが効く'(b,srv){const old=JSON.parse(fs.readFileSync(FIX,'utf8')),o=active(old);o.used=5;o.inj=0;o.basho=null;o.pendingKikyo=false;o.lifeQ=[];o.easy=o.quick=false;o.b=Math.max(o.b,6);const v=await visitor(b,srv,JSON.stringify(old),true),kb=v.pg.keyboard;try{
+    await v.pg.goto(srv.url+'/embed');await v.pg.waitForSelector('.rk-card .go',{timeout:15000});await kb.press('Space');await v.pg.waitForTimeout(350);await kb.press('Space');await v.pg.waitForSelector('#sHome:not([hidden])',{timeout:5000});await v.pg.waitForTimeout(400);
+    await kb.press('Enter');await v.pg.waitForSelector('#sBout:not([hidden])',{timeout:5000});for(let i=0;i<20&&!await v.pg.evaluate(()=>document.activeElement.dataset.s==='waza');i++){await kb.press(i%10<5?'KeyD':'ArrowLeft');await v.pg.waitForTimeout(80);}
+    await v.pg.waitForTimeout(300);await kb.press('Space');await v.pg.waitForSelector('#tachiBtn',{state:'visible',timeout:5000});
+    await v.pg.evaluate(()=>{window.__hit=[];const f=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(t){if(/よし|ミス|早い/.test(t)&&window.__hit[window.__hit.length-1]!==t)window.__hit.push(t);return f.apply(this,arguments);};});
+    for(let i=0;i<60&&!await v.pg.isVisible('#miniBtns .dir');i++){await v.pg.waitForTimeout(150);if(i>5)await kb.press('Space');}
+    must(await v.pg.isVisible('#miniBtns .dir'),'左右の場面にならない');await kb.press('Space');await v.pg.waitForTimeout(80);must(!(await v.pg.evaluate(()=>window.__hit)).length,'左右の場面でSpaceが効いてしまう');
+    await kb.press('KeyA');await v.pg.waitForTimeout(100);must((await v.pg.evaluate(()=>window.__hit)).length>0,'Aキーに反応しない');clean(v);}finally{await v.close();}},
+  async 'ホーム画面への追加は、埋め込みでは自動で出ず「記録」から開ける'(b,srv){const old=JSON.parse(fs.readFileSync(FIX,'utf8')),o=active(old);must(o.b>=3,'記録の場所数が足りない');for(const p of ['/embed','/']){const v=await visitor(b,srv,JSON.stringify(old));try{
+    await v.pg.goto(srv.url+p);await resume(v,o);await v.pg.waitForTimeout(2200);const shown=await v.pg.isVisible('#a2hsBar');must(shown===(p==='/'),p+' で案内が'+(shown?'自動で出る':'出ない'));
+    if(p==='/embed'){await v.pg.click('.tabs [data-sheet=log]');await v.pg.click('#a2hsBtn');must(await v.pg.isVisible('#a2hsBar'),'「記録」から開けない');}clean(v);}finally{await v.close();}}},
 };
 /* タイトルの一覧から力士を選び、稽古場まで進む */
 async function resume(v,o){const go=v.pg.locator('.rk-card',{hasText:o.name}).locator('.go');await go.waitFor({state:'visible',timeout:15000}).catch(()=>{throw new Error('最初の画面に、続きの力士が出ない');});await go.click();
