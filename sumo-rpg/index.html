@@ -844,7 +844,7 @@ if(window.CanvasRenderingContext2D&&!CanvasRenderingContext2D.prototype.roundRec
   document.addEventListener('pointerdown',e=>{px=e.clientX;py=e.clientY;},{capture:true,passive:true});
   document.addEventListener('pointerup',e=>{if(!F.on||F.scene!=='最初の画面'||Math.hypot(e.clientX-px,e.clientY-py)>12)return;const t=e.target.closest?e.target:null,m=t&&SPOT.find(x=>t.closest(x[0]));
     if(m&&m[0]==='#langBtn')F.skip=true;if(taps++<8)send('押した '+(m?m[1]:'その他')+' '+secs()+'秒');},{capture:true,passive:true});
-  if(lang==='en')document.write('<script src="en.js?v=189e9105c7"><\/script><script src="en2.js?v=a68deca296"><\/script>');}catch(e){}})();
+  if(lang==='en')document.write('<script src="en.js?v=189e9105c7"><\/script><script src="en2.js?v=f9a7fd1bdc"><\/script>');}catch(e){}})();
 </script>
 <script src="faces.js?v=2e781a3c6f"></script>
 <script src="cast.js?v=8046349473"></script>
@@ -2125,14 +2125,14 @@ function drawSpeaker(t){const cv=$('hSpk');if(!cv)return;const d=Math.min(3,devi
   if(sp.img){const im=sp.img,w=im.naturalWidth||im.width,h=im.naturalHeight||im.height;if(w===h)g.drawImage(im,0,0,N,N);else{const bw=N*1.15,bh=bw*h/w;g.drawImage(im,(N-bw)/2,N*1.05-bh,bw,bh);}}
   else{g.fillStyle='#7a1f1f';g.font=Math.round(N*.6)+'px "Yuji Boku",serif';g.textAlign='center';g.textBaseline='middle';g.fillText(sp.k,N/2,N/2+N*.03);}g.restore();}
 /* 改名: only between tournaments, as in real sumo; the old names stay in the record */
-const kmTaken=n=>n===(st.rival&&st.rival.name)||Object.values(roster.list).some(x=>x!==st&&x.name===n);
+const kmTaken=n=>n===(st.rival&&st.rival.name)||((st.mk&&st.mk.list)||[]).some(x=>x.name===n)||Object.values(roster.list).some(x=>x!==st&&x.name===n);
 function openKaimei(){if(!st||st.basho)return;$('a2hsBar').hidden=true;$('kmNow').textContent=st.name;$('kmIn').value='';kmSay('');openSheet('kaimei',Tj('改名届'));}
 function kmSay(t){const m=$('kmMsg');m.classList.toggle('ng',!!t);m.textContent=t||Tj('次の本場所から、新しい四股名で土俵に上がる。成績、番付、ご祝儀はそのまま残る。');}
 function kaimei(){const n=($('kmIn').value||'').trim();if(!n)return kmSay(Tj('新しい四股名を入れてください。'));if(n===st.name)return kmSay(Tj('いまと同じ四股名です。'));if(kmTaken(n))return kmSay(Tj('同じ四股名の力士がいます。別の四股名にしてください。'));
   const L=st.names||(st.names=[]),last=L[L.length-1];
   // changed again before the next tournament: only the name actually fought under is kept
   if(last&&last.b===st.b){last.to=n;if(last.from===n)L.pop();}else if(st.hist.length)L.push({b:st.b,h:st.hist.length,from:st.name,to:n});
-  addLog(Tj('四股名を「')+st.name+Tj('」から「')+n+Tj('」に改めた。'));st.name=n;persist();closeSheet();renderHome();}
+  addLog(Tj('四股名を「')+st.name+Tj('」から「')+n+Tj('」に改めた。'));st.name=n;LOG('life','改名');persist();closeSheet();renderHome();}
 let ITEMBTN=null;const itemBtnEl=()=>ITEMBTN||(ITEMBTN=document.getElementById('itemBtn'));
 function renderHome(){
   const r=st.maezumo?{div:Tj('前相撲'),name:Tj('前相撲'),bouts:3}:rank(st.pos);
@@ -3814,7 +3814,8 @@ $('hGacha').addEventListener('click',()=>{persist();openGacha('sHome');});
 $('hSpk').addEventListener('click',e=>openWho(e.currentTarget.dataset.who));
 $('g1').addEventListener('click',()=>pull(1));$('g10').addEventListener('click',()=>pull(10));
 const gachaBack=()=>{if(gachaFrom==='sHome'&&st)renderHome();else renderTitle();};$('gBack').addEventListener('click',gachaBack);$('gBackTop').addEventListener('click',gachaBack);
-$('kmBtn').addEventListener('click',openKaimei);$('kmGo').addEventListener('click',kaimei);$('kmRand').addEventListener('click',()=>{let n;do{n=pick(OP_A)+pick(OP_B);}while(n===st.name||kmTaken(n));$('kmIn').value=n;kmSay('');});
+$('kmBtn').textContent=Tj('改名');$('kmBtn').addEventListener('click',openKaimei);$('kmGo').addEventListener('click',kaimei);$('kmIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&!document.body.classList.contains('kb')){e.preventDefault();$('kmIn').blur();}}); // the phone keyboard's Enter only puts the keyboard away
+$('kmRand').addEventListener('click',()=>{let n;do{n=pick(OP_A)+pick(OP_B);}while(n===st.name||kmTaken(n));$('kmIn').value=n;kmSay('');});
 $('randName').addEventListener('click',()=>{$('nameIn').value=pick(NAMES);}); // only the name: the chosen hometown stays
 $('faceRand').addEventListener('click',()=>{draftFace=randAiFace();buildAiPick();buildFaceOpts();facePop=1;});
 $('modeAi').addEventListener('click',()=>setFaceMode('ai'));$('modeParts').addEventListener('click',()=>setFaceMode('parts'));

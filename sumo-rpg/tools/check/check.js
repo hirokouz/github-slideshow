@@ -107,6 +107,18 @@ const TESTS={
   async 'ホーム画面への追加は、埋め込みでは自動で出ず「記録」から開ける'(b,srv){const old=JSON.parse(fs.readFileSync(FIX,'utf8')),o=active(old);must(o.b>=3,'記録の場所数が足りない');for(const p of ['/embed','/']){const v=await visitor(b,srv,JSON.stringify(old));try{
     await v.pg.goto(srv.url+p);await resume(v,o);await v.pg.waitForTimeout(2200);const shown=await v.pg.isVisible('#a2hsBar');must(shown===(p==='/'),p+' で案内が'+(shown?'自動で出る':'出ない'));
     if(p==='/embed'){await v.pg.click('.tabs [data-sheet=log]');await v.pg.click('#a2hsBtn');must(await v.pg.isVisible('#a2hsBar'),'「記録」から開けない');}clean(v);}finally{await v.close();}}},
+  async '場所の間に改名でき、前の四股名が星取表に残る'(b,srv){const old=JSON.parse(fs.readFileSync(FIX,'utf8')),o=active(old);o.basho=null;o.pendingKikyo=false;o.lifeQ=[];o.rival.name='宿敵丸';const v=await visitor(b,srv,JSON.stringify(old)),p=v.pg,go=async n=>{await p.fill('#kmIn',n);await p.click('#kmGo');};try{
+    await p.addInitScript(()=>localStorage.setItem('ykz-a2hs','1'));await p.goto(srv.url+'/');await resume(v,o);
+    for(const[w,h]of [[390,844],[360,640],[360,560]]){await p.setViewportSize({width:w,height:h});await p.waitForTimeout(100);const r=await p.evaluate(()=>{const a=document.getElementById('kmBtn').getBoundingClientRect(),n=document.getElementById('hTate').getBoundingClientRect();return a.left>=0&&a.right<=n.left+1&&a.height>=20;});must(r,'画面 '+w+'×'+h+' で「改名」が名札に重なる');}
+    const was=active(await v.roster());await p.click('#kmBtn');for(const n of ['','  ',o.name,'宿敵丸']){await go(n);must(await p.isVisible('#kmMsg.ng'),'「'+n+'」が断られない');}
+    must(active(await v.roster()).name===o.name,'断ったのに名前が変わった');
+    await go('間違丸');await p.waitForSelector('#sheet',{state:'hidden'});await p.click('#kmBtn');await go('新風山');await p.waitForSelector('#sheet',{state:'hidden'});
+    const n=active(await v.roster());must(n.name==='新風山'&&n.names.length===1&&n.names[0].from===o.name&&n.names[0].to==='新風山','改名の記録が違う '+JSON.stringify(n.names));
+    for(const k of ['hist','pos','money','stats','rival','used'])must(JSON.stringify(n[k])===JSON.stringify(was[k]),'改名で '+k+' が変わった');must((await p.textContent('#hTate')).includes('新風山'),'名札が変わらない');
+    await p.click('.tabs [data-sheet=hist]');must((await p.textContent('#hHist tr:first-child')).includes(o.name),'星取表に前の四股名がない');
+    await p.reload();await resume(v,n);must((await p.textContent('#hTate')).includes('新風山'),'開き直すと名前が戻る');
+    if(await p.isDisabled('#bashoBtn'))throw new Error('場所に進めない');await p.click('#bashoBtn');await p.waitForSelector('#sBout:not([hidden])',{timeout:10000});must((await p.textContent('#bMy'))==='新風山','取組の名前が古い');
+    clean(v);return o.name+' → '+n.name;}finally{await v.close();}},
 };
 /* タイトルの一覧から力士を選び、稽古場まで進む */
 async function resume(v,o){const go=v.pg.locator('.rk-card',{hasText:o.name}).locator('.go');await go.waitFor({state:'visible',timeout:15000}).catch(()=>{throw new Error('最初の画面に、続きの力士が出ない');});await go.click();

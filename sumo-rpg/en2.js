@@ -1182,5 +1182,19 @@ window.I18N_EN=window.I18N_EN||{};window.I18N_EN.S={
 "ゲームだけのページを開くと、ホーム画面に追加できます。いまの記録は、最初の画面の「データの引き継ぎ」で移せます。": "Open the game on its own page to add it to your home screen. Move your save with the transfer code on the title screen.",
 "ページを開く": "Open page",
 "ホーム画面に追加する方法": "Add to home screen",
-"キーボード：方向キー・WASDで選ぶ／Space・Enterで決定／Escで戻る": "Keyboard: arrows or WASD to choose, Space or Enter to confirm, Esc to go back"
+"キーボード：方向キー・WASDで選ぶ／Space・Enterで決定／Escで戻る": "Keyboard: arrows or WASD to choose, Space or Enter to confirm, Esc to go back",
+"改名": "Rename",
+"改名届": "Change of ring name",
+"いまの四股名": "Current name",
+"いまの四股名　": "Current name: ",
+"新しい四股名": "New ring name",
+"この四股名に改める": "Take this name",
+"次の本場所から、新しい四股名で土俵に上がる。成績、番付、ご祝儀はそのまま残る。": "You will fight under the new name from the next tournament. Your record, rank and money stay the same.",
+"新しい四股名を入れてください。": "Enter a new ring name.",
+"いまと同じ四股名です。": "That is already your name.",
+"同じ四股名の力士がいます。別の四股名にしてください。": "Another rikishi has that name. Choose a different one.",
+"四股名を「": "Ring name changed from ",
+"」から「": " to ",
+"」に改めた。": ".",
+"」に改名": ""
 };
