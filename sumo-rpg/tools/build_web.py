@@ -51,7 +51,7 @@ ART=os.path.join(WEB,'art');shutil.rmtree(ART,ignore_errors=True);os.makedirs(AR
 def art(m):
     b=base64.b64decode(m[2]);n=hashlib.sha256(b).hexdigest()[:16]+{'jpeg':'.jpg','webp':'.webp','png':'.png'}[m[1]]
     open(os.path.join(ART,n),'wb').write(b);return '"art/'+n+'"'
-for f in ['faces.js','cast.js']:
+for f in ['faces.js','cast.js','bout.js']:
     src=open(os.path.join(ROOT,f),encoding='utf-8').read();split[f],n=re.subn(r'"data:image/(jpeg|webp|png);base64,([A-Za-z0-9+/=]+)"',art,src)
     assert n and 'data:image' not in split[f],f
     html,k=re.subn(re.escape(f)+r'\?v=[0-9a-f]+',f+'?v='+hashlib.sha256(split[f].encode()).hexdigest()[:10],html);assert k==1,(f,k)

@@ -72,7 +72,7 @@ if SITE=='embed':
     shutil.rmtree(os.path.join(WEB,'fonts'),ignore_errors=True);shutil.move(os.path.join(OUT,'fonts'),os.path.join(WEB,'fonts'));shutil.rmtree(OUT)
     OUT=WEB
 else:open(os.path.join(OUT,'index.html'),'w',encoding='utf-8').write(html)
-for f in [] if SITE=='embed' else ['faces.js','cast.js','women.js','tani.js','en.js','en2.js','title.webp','favicon.png','apple-touch-icon.png']:shutil.copy(os.path.join(WEB,f),os.path.join(OUT,f))
+for f in [] if SITE=='embed' else ['faces.js','cast.js','bout.js','women.js','tani.js','en.js','en2.js','title.webp','favicon.png','apple-touch-icon.png']:shutil.copy(os.path.join(WEB,f),os.path.join(OUT,f))
 for d in [] if SITE=='embed' else ['art','shots','bgm']:shutil.copytree(os.path.join(WEB,d),os.path.join(OUT,d))
 z=os.path.join(ROOT,'yokozuna-'+{'embed':'web'}.get(SITE,SITE)+'.zip')
 with zipfile.ZipFile(z,'w',zipfile.ZIP_DEFLATED) as zz:

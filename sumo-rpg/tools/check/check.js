@@ -6,7 +6,7 @@
    手元のサーバーで動かすので、利用記録（yokozuna-hit）には何も送らない。ほかのサイトへの通信も止める */
 const http=require('http'),fs=require('fs'),path=require('path'),os=require('os'),{execFileSync}=require('child_process');
 const LIVE='https://yokozuna-sumo.pages.dev',ROSTER='sumo-rpg-roster-v1';
-const NEED=['index.html','version.txt','faces.js','cast.js','women.js','tani.js','en.js','en2.js','title.webp','og-image.jpg','manifest.webmanifest','sw.js','_headers','robots.txt','sitemap.xml','privacy.html','guide.html','embed.html','shikona/index.html','.well-known/assetlinks.json'];
+const NEED=['index.html','version.txt','faces.js','cast.js','bout.js','women.js','tani.js','en.js','en2.js','title.webp','og-image.jpg','manifest.webmanifest','sw.js','_headers','robots.txt','sitemap.xml','privacy.html','guide.html','embed.html','shikona/index.html','.well-known/assetlinks.json'];
 const FIX=path.join(__dirname,'old-save.json');
 const argv=process.argv.slice(2),opt=k=>{const i=argv.indexOf(k);return i<0?null:argv.splice(i,2)[1];};
 const prev=opt('--prev'),out=opt('--json'),live=argv.includes('--live'),target=argv.find(a=>!a.startsWith('--'));
@@ -110,7 +110,7 @@ function files(d){
 
 (async()=>{const d=folder(target);
   if(live){const get=async p=>{const r=await fetch(LIVE+p,{cache:'no-store'});return{ok:r.ok,h:r.headers,t:await r.text()};},strip=t=>t.replace(/<!-- Cloudflare Pages Analytics -->.*?<!-- Cloudflare Pages Analytics -->/gs,'').replace(/<script[^>]*cloudflareinsights[^>]*><\/script>/g,'').trim();
-    for(const[p,f]of[['/','index.html'],['/version.txt','version.txt'],['/shikona/','shikona/index.html'],['/embed','embed.html'],['/guide','guide.html'],['/faces.js','faces.js'],['/cast.js','cast.js'],['/women.js','women.js'],['/en.js','en.js']]){const r=await get(p);report('本番の '+p+' がZIPと同じ',r.ok&&strip(r.t)===strip(read(d,f)),r.ok?'':'開けない');}
+    for(const[p,f]of[['/','index.html'],['/version.txt','version.txt'],['/shikona/','shikona/index.html'],['/embed','embed.html'],['/guide','guide.html'],['/faces.js','faces.js'],['/cast.js','cast.js'],['/bout.js','bout.js'],['/women.js','women.js'],['/en.js','en.js']]){const r=await get(p);report('本番の '+p+' がZIPと同じ',r.ok&&strip(r.t)===strip(read(d,f)),r.ok?'':'開けない');}
     const e=await get('/embed');report('本番の /embed にアクセス解析がない',e.ok&&!/cloudflareinsights/.test(e.t)&&!!e.h.get('content-security-policy'));
   }else{files(d);const {chromium}=require('playwright'),b=await chromium.launch(),srv=await serve(d);
     const only=process.env.ONLY;
