@@ -20,7 +20,6 @@ const siteOf = v => { const s = String(v || ''), h = s.split('_')[0]; return /^s
   : h === 'game16' || /(^|\.)game16\.net$/.test(s) ? 'game16' : h === 'shikona' ? 'shikona' : h === 'direct' ? 'direct' : 'other'; };
 /* 実際にプレーした：来た・動いただけでなく、入門や場所などでゲームを進めた記録がある */
 const PLAY_SQL = "ev IN ('start','basho','promo','retire','life','kikyo','gacha','auto','love','redo')";
-const onlyPlay = (on, since, col = 'vid') => on ? ` AND ${col} IN (SELECT vid FROM events WHERE ${PLAY_SQL} AND day >= '${since}')` : '';
 /* 新規：その日に初めて来た端末、再訪：前の日までに来たことがある端末 */
 const VISIT = [['再訪', '#6a4ce2', '#9887ef'], ['新規', '#ec4647', '#eb6263']];
 /* 日ごとの人数。v はサイトごと、f は [再訪, 新規]。play なら、その日にプレーした人だけ。期間の毎日を並べ、来なかった日は 0 */
@@ -53,9 +52,7 @@ c.onkeydown=e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d&&B[cur+d]){e.pre
 const day = (d = new Date()) => new Date(d.getTime() + 9 * 3600e3).toISOString().slice(0, 10); // 日本時間の日付
 /* ボット・クローラー：自動ツールの User-Agent か、データセンター・クラウドの通信会社から来た端末。ふだんの集計からは除く（&bots=1 で含める） */
 const BOT_ORG = ['Amazon', 'Google LLC', 'Meta Platforms', 'Microsoft', 'Palo Alto', 'M247', 'VPN', 'OVH', 'DigitalOcean', 'Hetzner', 'Akamai', 'Cloudflare', 'Anthropic', 'INCUBATEC', 'code200', 'Linode', 'Oracle', 'Alibaba', 'Tencent', 'Contabo', 'Vultr', 'Leaseweb', 'Datacamp', 'Zscaler'];
-const BOT_SQL = "(dev LIKE '自動%' OR dev LIKE '%｜CDN' OR " + BOT_ORG.map(o => "dev LIKE '%｜%｜%" + o + "%'").join(' OR ') + ")";
-const noBots = (on, col = 'vid') => on ? '' : ` AND ${col} NOT IN (SELECT vid FROM users WHERE ${BOT_SQL})`;
-let IDX = false; const MEMO = new Map(); // index made once per isolate; admin pages reused for 20 s
+let IDX = false; const MEMO = new Map(); // table made once per isolate; admin pages reused for 20 s
 const clean = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, '').slice(0, n);
 /* 端末のまとめ（来た・動いたの記録に毎回残し、ユーザーのプロフィール users.dev には最新を入れる。画面に出すのはプロフィールだけ）：「iOS 15.2・Xアプリ｜JP｜NTT DOCOMO」。User-Agent と接続元の国・通信会社だけで、IP は残さない */
 function devSum(request) {
@@ -70,49 +67,64 @@ function devSum(request) {
 }
 const cors = o => ORIGIN_RE.test(o || '') ? { 'Access-Control-Allow-Origin': o, 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Vary': 'Origin' } : {};
 
+/* 端末の1日ごとのまとめ（表 dd：1端末・1日・1流入元で1行）。終わった日は最初に開いたときに1回だけ作って残し、今日の分だけ記録から数える。
+   画面を開くたびに全部の記録を読むと、D1 の無料枠（1日500万行）を使い切って読めなくなる（2027-01-01 に起きた）。lastb・love は「番号12桁＋内容」 */
+const DD_COLS = "day, vid, src, n, t0, t1, opens, creates, starts, basho, shares, evs, played, promo, startd, lang, lastb, love";
+const DD_SEL = `SELECT day, vid, src, COUNT(*) AS n, MIN(created_at) AS t0, MAX(created_at) AS t1, SUM(ev='open') AS opens, SUM(ev='create') AS creates, SUM(ev='start') AS starts, SUM(ev='basho') AS basho,
+  SUM(ev='share') AS shares, SUM(ev IN ('life','kikyo')) AS evs, MAX(${PLAY_SQL}) AS played,
+  MAX(ev='promo' AND detail='juryo') + 2 * MAX(ev='promo' AND detail='makuuchi') + 4 * MAX(ev='promo' AND detail='ozeki') + 8 * MAX(ev='promo' AND detail='yokozuna') AS promo,
+  MAX(CASE WHEN ev='start' THEN detail END) AS startd, MAX(lang) AS lang, MAX(CASE WHEN ev='basho' THEN printf('%012d', id) || detail END) AS lastb, MAX(CASE WHEN ev='love' THEN printf('%012d', id) || detail END) AS love FROM events`;
+const isBot = dev => { const s = String(dev || ''), p = s.split('｜'); return s.startsWith('自動') || /｜CDN$/i.test(s) || (p.length > 2 && BOT_ORG.some(o => p.slice(2).join('｜').toLowerCase().includes(o.toLowerCase()))); };
+const all = (env, sql, ...a) => env.DB.prepare(sql).bind(...a).all().then(r => r.results || []);
+const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400e3).toISOString().slice(0, 10);
+/* 端末ごとに、全期間の日別のまとめを読む。ボットと、play なら期間内にプレーしていない端末を除く */
+async function devices(env, since, bots, play) {
+  const today = day();
+  if (!IDX) { await env.DB.prepare(`CREATE TABLE IF NOT EXISTS dd (day TEXT, vid TEXT, src TEXT, n, t0, t1, opens, creates, starts, basho, shares, evs, played, promo, startd, lang, lastb, love, PRIMARY KEY (day, vid, src)) WITHOUT ROWID`).run(); IDX = true; }
+  const last = ((await all(env, 'SELECT MAX(day) AS d FROM dd'))[0] || {}).d || '';
+  if (last < addDays(today, -1)) await env.DB.prepare(`INSERT OR REPLACE INTO dd (${DD_COLS}) ${DD_SEL} WHERE day > ?1 AND day < ?2 GROUP BY day, vid, src`).bind(last, today).run();
+  const [old, now, users] = await Promise.all([all(env, 'SELECT * FROM dd WHERE day < ?1', today), all(env, `${DD_SEL} WHERE day = ?1 GROUP BY day, vid, src`, today), all(env, 'SELECT vid, dev FROM users')]);
+  const dev = new Map(users.map(u => [u.vid, u.dev || ''])), m = new Map();
+  for (const r of old.concat(now)) { if (!bots && isBot(dev.get(r.vid))) continue; const u = m.get(r.vid); if (u) u.rows.push(r); else m.set(r.vid, { vid: r.vid, dev: dev.get(r.vid) || '', rows: [r] }); }
+  for (const u of m.values()) {
+    const R = u.rows, sum = k => R.reduce((a, r) => a + (Number(r[k]) || 0), 0), top = k => R.reduce((a, r) => r[k] != null && (a == null || r[k] > a) ? r[k] : a, null), cut = v => v == null ? null : v.slice(12);
+    u.inp = R.filter(r => r.day >= since);
+    if (!u.inp.length || (play && !u.inp.some(r => Number(r.played)))) { m.delete(u.vid); continue; }
+    const promo = R.reduce((a, r) => a | Number(r.promo), 0);
+    Object.assign(u, { src: R.reduce((a, r) => r.src < a ? r.src : a, R[0].src), d0: R.reduce((a, r) => r.day < a ? r.day : a, R[0].day), first: R.reduce((a, r) => r.t0 < a ? r.t0 : a, R[0].t0), last: top('t1'), n: sum('n'), days: new Set(R.map(r => r.day)).size,
+      opens: sum('opens'), creates: sum('creates'), starts: sum('starts'), basho: sum('basho'), shares: sum('shares'), evs: sum('evs'), flags: promo, promo: promo & 8 ? 4 : promo & 4 ? 3 : promo & 2 ? 2 : promo & 1, startd: top('startd'), lang: top('lang'), love: cut(top('love')), lastBasho: cut(top('lastb')) });
+  }
+  return m;
+}
 async function stats(env, days, bots, play) {
-  const since = day(new Date(Date.now() - (days - 1) * 86400e3));
-  const NB = noBots(bots) + onlyPlay(play, since), NBe = noBots(bots, 'e.vid') + onlyPlay(play, since, 'e.vid');
-  const q = (sql, ...a) => env.DB.prepare(sql).bind(...a).all().then(r => r.results || []);
-  const [sources, daily, funnel, retention, basho, shares, recent, acts, ranks, devs] = await Promise.all([
-    // 流入元ごと：期間内に開いた人数・新しく来た人数・合計の開いた回数
-    q(`WITH first AS (SELECT vid, MIN(day) AS d0 FROM events WHERE 1${NB} GROUP BY vid)
-       SELECT e.src, COUNT(DISTINCT e.vid) AS users,
-              COUNT(DISTINCT CASE WHEN f.d0 >= ?1 THEN e.vid END) AS new_users,
-              SUM(e.ev = 'open') AS opens
-       FROM events e JOIN first f ON f.vid = e.vid
-       WHERE e.day >= ?1${NBe} GROUP BY e.src ORDER BY users DESC`, since),
-    // 日ごと・流入元ごとの利用者数。fresh はその日に初めて来た端末、played はその日にプレーした端末
-    q(`WITH p AS (SELECT vid, day, src, MAX(${PLAY_SQL}) AS played FROM events WHERE day >= ?1${NB} GROUP BY vid, day, src)
-       SELECT day, src, NOT EXISTS (SELECT 1 FROM events x WHERE x.vid = p.vid AND x.day < p.day) AS fresh, played, COUNT(*) AS users FROM p GROUP BY 1, 2, 3, 4 ORDER BY day DESC, users DESC`, since),
-    // どこまで進んだか（期間内に来た人のうち、その段階に届いた人数）
-    // (one pass over the events, grouped per player: reading every player's rows 7 times hit D1's daily read limit)
-    q(`WITH p AS (SELECT vid, MIN(src) AS src, MAX(ev='open') AS o, MAX(ev='create') AS cr, MAX(ev='start') AS s, MAX(ev='basho') AS b,
-           MAX(ev='promo' AND detail='juryo') AS j, MAX(ev='promo' AND detail='makuuchi') AS m, MAX(ev='promo' AND detail='ozeki') AS oz, MAX(ev='promo' AND detail='yokozuna') AS y,
-           MAX(day) AS last FROM events WHERE 1${NB} GROUP BY vid)
-       SELECT src, COUNT(*) AS users, SUM(o) AS loaded, SUM(cr) AS created, SUM(s) AS started, SUM(b) AS played_basho, SUM(j) AS juryo, SUM(m) AS makuuchi, SUM(oz) AS ozeki, SUM(y) AS yokozuna
-       FROM p WHERE last >= ?1 GROUP BY src ORDER BY users DESC`, since),
-    // また来たか：初めて来た日の翌日・7日以降に、もう一度開いた人の割合
-    q(`WITH f AS (SELECT vid, MIN(src) AS src, MIN(day) AS d0, MAX(day) AS d1 FROM events WHERE 1${NB} GROUP BY vid HAVING MIN(day) >= ?1),
-         g AS (SELECT f.vid, f.src, f.d0, MAX(e.day = date(f.d0,'+1 day')) AS nd, MAX(e.day >= date(f.d0,'+7 day')) AS d7
-               FROM f JOIN events e ON e.vid = f.vid AND e.day > f.d0 GROUP BY f.vid)
-       SELECT f.src, COUNT(*) AS new_users, SUM(COALESCE(g.nd,0)) AS came_next_day, SUM(COALESCE(g.d7,0)) AS came_after_7days,
-         SUM(f.d0 <= date(?2,'-1 day')) AS eligible_next_day, SUM(f.d0 <= date(?2,'-7 day')) AS eligible_7days
-       FROM f LEFT JOIN g ON g.vid = f.vid GROUP BY f.src ORDER BY new_users DESC`, since, day()),
-    // 1人あたりの場所数
-    q(`SELECT src, COUNT(*) AS basho, COUNT(DISTINCT vid) AS players, ROUND(COUNT(*)*1.0/COUNT(DISTINCT vid),1) AS per_player
-       FROM events WHERE ev='basho' AND day >= ?1${NB} GROUP BY src ORDER BY basho DESC`, since),
-    // シェア：どの場面で、何で（スマホの共有メニュー sheet ／ X）シェアされたか
-    q(`SELECT detail, COUNT(*) AS shares, COUNT(DISTINCT vid) AS users FROM events WHERE ev='share' AND day >= ?1${NB} GROUP BY detail ORDER BY shares DESC`, since),
-    q(`SELECT created_at, src, ev, detail, lang, substr(vid,1,6) AS vid FROM events WHERE 1${NB} ORDER BY id DESC LIMIT 50`),
-    // ゲーム内の出来事：イベントの選択・帰省・ガチャ・オート・遊び方の説明
-    q(`SELECT ev, detail, COUNT(*) AS n, COUNT(DISTINCT vid) AS users FROM events WHERE ev IN ('life','kikyo','gacha','auto','tut','bgm','create','redo','a2hs') AND day >= ?1${NB} GROUP BY ev, detail ORDER BY ev, n DESC`, since),
-    // いまの番付：期間内に場所を終えた人それぞれの、最後の場所
-    q(`SELECT detail FROM events WHERE id IN (SELECT MAX(id) FROM events WHERE ev='basho' AND day >= ?1${NB} GROUP BY vid)`, since),
-    // 端末：来た人の OS・ブラウザ（国・通信会社は除いてまとめる）
-    q(`SELECT substr(dev, 1, instr(dev, '｜') - 1) AS dev, COUNT(*) AS users FROM users WHERE vid IN (SELECT DISTINCT vid FROM events WHERE day >= ?1)${NB} AND dev LIKE '%｜%' GROUP BY 1 ORDER BY users DESC LIMIT 20`, since),
-  ]);
-  return { since, until: day(), days, bots: !!bots, play: !!play, sources, daily, funnel, retention, basho, shares, recent, acts, ranks, devs };
+  const until = day(), since = addDays(until, 1 - days), M = await devices(env, since, bots, play), U = [...M.values()];
+  const [sh, rec] = await Promise.all([all(env, "SELECT vid, detail FROM events WHERE ev = 'share' AND +day >= ?1", since), all(env, 'SELECT created_at, src, ev, detail, lang, vid FROM events ORDER BY id DESC LIMIT 300')]);
+  const group = (list, key, make, add) => { const g = new Map(); for (const x of list) { const k = key(x); if (!g.has(k)) g.set(k, make(k)); add(g.get(k), x); } return [...g.values()]; };
+  const rows = U.flatMap(u => u.inp.map(r => ({ u, r }))), desc = k => (a, b) => b[k] - a[k];
+  // 流入元ごと：期間内に来た人数・新しく来た人数・開いた回数
+  const sources = group(rows, x => x.r.src, src => ({ src, S: new Set(), N: new Set(), opens: 0 }), (g, { u, r }) => { g.S.add(u.vid); if (u.d0 >= since) g.N.add(u.vid); g.opens += Number(r.opens); }).map(g => ({ src: g.src, users: g.S.size, new_users: g.N.size, opens: g.opens })).sort(desc('users'));
+  // 日ごと・流入元ごとの人数。fresh はその日に初めて来た端末、played はその日にプレーした端末
+  const daily = group(rows, ({ u, r }) => [r.day, r.src, r.day === u.d0, r.played].join('|'), () => ({ users: 0 }), (g, { u, r }) => { Object.assign(g, { day: r.day, src: r.src, fresh: r.day === u.d0 ? 1 : 0, played: Number(r.played) }); g.users++; });
+  // どこまで進んだか（期間内に来た人が、これまでに届いた段階）
+  const funnel = group(U, u => u.src, src => ({ src, users: 0, loaded: 0, created: 0, started: 0, played_basho: 0, juryo: 0, makuuchi: 0, ozeki: 0, yokozuna: 0 }), (g, u) => { g.users++; g.loaded += u.opens > 0; g.created += u.creates > 0; g.started += u.starts > 0; g.played_basho += u.basho > 0; g.juryo += u.flags & 1; g.makuuchi += u.flags >> 1 & 1; g.ozeki += u.flags >> 2 & 1; g.yokozuna += u.flags >> 3 & 1; }).sort(desc('users'));
+  // また来たか：初めて来た日の翌日・7日以降に、もう一度来た人
+  const retention = group(U.filter(u => u.d0 >= since), u => u.src, src => ({ src, new_users: 0, came_next_day: 0, came_after_7days: 0, eligible_next_day: 0, eligible_7days: 0 }), (g, u) => { const d1 = addDays(u.d0, 1), d7 = addDays(u.d0, 7); g.new_users++; g.came_next_day += u.rows.some(r => r.day === d1); g.came_after_7days += u.rows.some(r => r.day >= d7); g.eligible_next_day += d1 <= until; g.eligible_7days += d7 <= until; }).sort(desc('new_users'));
+  // 1人あたりの場所数
+  const basho = group(rows.filter(x => Number(x.r.basho)), x => x.r.src, src => ({ src, basho: 0, P: new Set() }), (g, { u, r }) => { g.basho += Number(r.basho); g.P.add(u.vid); }).map(g => ({ src: g.src, basho: g.basho, players: g.P.size, per_player: Math.round(g.basho * 10 / g.P.size) / 10 })).sort(desc('basho'));
+  // シェア：どの場面で、何で（スマホの共有メニュー sheet ／ X）シェアされたか
+  const shares = group(sh.filter(r => M.has(r.vid)), r => r.detail, detail => ({ detail, shares: 0, P: new Set() }), (g, r) => { g.shares++; g.P.add(r.vid); }).map(g => ({ detail: g.detail, shares: g.shares, users: g.P.size })).sort(desc('shares'));
+  const recent = rec.filter(r => M.has(r.vid)).slice(0, 50).map(r => ({ ...r, vid: r.vid.slice(0, 6) }));
+  // いまの番付：期間内に場所を終えた人それぞれの、最後の場所。端末：OS・ブラウザ
+  const ranks = U.filter(u => u.inp.some(r => r.lastb)).map(u => ({ detail: u.lastBasho }));
+  const devs = group(U.filter(u => u.dev.includes('｜')), u => u.dev.split('｜')[0], dev => ({ dev, users: 0 }), g => { g.users++; }).sort(desc('users')).slice(0, 20);
+  return { since, until, days, bots: !!bots, play: !!play, sources, daily, funnel, retention, basho, shares, recent, ranks, devs };
+}
+/* ゲーム内の出来事：イベントの選択・帰省・ガチャ・オート・遊び方の説明。読む行が多いので、開いたときだけ数える */
+async function actsData(env, days, bots, play) {
+  const until = day(), since = addDays(until, 1 - days), M = await devices(env, since, bots, play), g = new Map();
+  for (const r of await all(env, "SELECT ev, detail, vid, COUNT(*) AS n FROM events WHERE ev IN ('life','kikyo','gacha','auto','tut','bgm','create','redo','a2hs') AND day >= ?1 GROUP BY ev, detail, vid", since)) {
+    if (!M.has(r.vid)) continue; const k = r.ev + '|' + r.detail, x = g.get(k) || { ev: r.ev, detail: r.detail, n: 0, users: 0 }; x.n += Number(r.n); x.users++; g.set(k, x); }
+  return { since, until, days, bots: !!bots, play: !!play, acts: [...g.values()].sort((a, b) => b.n - a.n) };
 }
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -230,8 +242,6 @@ function page(d, key) {
   const rkMax = Math.max(1, ...Object.values(RK).map(x => x.n));
   const rankSec = Object.keys(RK).length ? `<p class="period">期間内に場所を終えた人の、最後の場所の地位。下は能力の平均（記録がある人だけ）。</p><ul class="bars rk">${DIVS_J.slice().reverse().filter(v => RK[v]).map(v => { const x = RK[v], gs = ['押', '力', '技', '速'].filter(k => x.c[k]).map(k => { const a = Math.round(x.sum[k] / x.c[k]); return { k, g: GRADE(a), v: a }; });
     return `<li><span class="d">${v}</span><span class="bar"><i style="--w:${Math.round(x.n * 100 / rkMax)}%"></i></span><b>${x.n}</b>${gs.length ? `<span class="t">${chips(gs)}</span>` : ''}</li>`; }).join('')}</ul>` : '<p class="none">まだ場所を終えた人がいません。</p>';
-  const AG = { tut: '遊び方の説明', life: 'イベントと選んだ答え', kikyo: '帰省のイベント', gacha: 'ガチャ', auto: 'オート', bgm: 'BGMの選択', create: '入門画面', redo: '入門し直し', a2hs: 'ホーム画面に追加の案内' };
-  const acts = (d.acts || []).length ? ['create', 'tut', 'life', 'kikyo', 'gacha', 'auto', 'bgm', 'redo', 'a2hs'].filter(e => d.acts.some(a => a.ev === e)).map(e => `<details class="acts"${e === 'tut' || e === 'life' ? ' open' : ''}><summary>${AG[e]}（${d.acts.filter(a => a.ev === e).reduce((t, a) => t + n(a.n), 0)}回）</summary><ul class="list">${d.acts.filter(a => a.ev === e).slice(0, 30).map(a => `<li><span>${esc(['bgm', 'create', 'redo', 'a2hs'].includes(a.ev) ? ({ open: '開いた', quick: 'すぐ始めるで入門', back: '入門せずに戻った', shown: '案内を出した', ok: '追加した', no: '閉じた' }[a.detail] || a.detail) : actLab(a.ev, a.detail))}</span><b>${n(a.n)}回</b><small>${n(a.users)}人</small></li>`).join('')}</ul></details>`).join('') : '<p class="none">まだ記録がありません。イベントで選んだ答え、帰省、ガチャ、オート、遊び方の説明、BGMの選択を数えます。</p>';
   const TYPE = { oshi: '押し相撲', yotsu: '四つ相撲', waza: '技能派' };
   const li = r => `<li><span class="tm">${jst(r.created_at)}</span><span class="ev">${EV_LABEL[r.ev] || esc(r.ev)}</span><span class="dt">${r.ev === 'basho' ? bashoHtml(r.detail) : r.ev === 'land' || r.ev === 'open' ? '' : esc(r.ev === 'promo' ? (PROMO[r.detail] || r.detail) : r.ev === 'share' ? shareLab(r.detail) : ['life', 'kikyo', 'gacha', 'auto', 'tut'].includes(r.ev) ? actLab(r.ev, r.detail) : r.ev === 'love' ? String(r.detail).replace('｜', '：') : r.ev === 'start' ? String(r.detail || '').split('/').map(x => TYPE[x] || x).join('・') : r.detail)}</span><span class="who">${esc(r.src)}・${esc(r.vid)}${r.lang && r.lang !== 'ja' ? '・' + esc(r.lang) : ''}</span></li>`;
   const recent = d.recent.length ? `<ul class="log">${d.recent.slice(0, 15).map(li).join('')}</ul>` + (d.recent.length > 15 ? `<details><summary>もっと見る（${d.recent.length - 15}件）</summary><ul class="log">${d.recent.slice(15).map(li).join('')}</ul></details>` : '') : '<p class="none">まだ記録がありません。</p>';
@@ -248,23 +258,24 @@ function page(d, key) {
 <h2>端末</h2>${(d.devs || []).length ? `<ul class="list">${d.devs.map(x => `<li><span>${esc(x.dev)}</span><b>${n(x.users)}人</b></li>`).join('')}</ul>` : '<p class="none">まだ記録がありません（11/9 から記録）。</p>'}
 <h2>日ごとの${who}</h2>${daily}
 <h2>シェア</h2>${shares}
-<h2>ゲーム内の出来事</h2>${acts}
+<h2>ゲーム内の出来事</h2><p class="none"><a class="back" href="?key=${k}&days=${d.days}&view=acts${bq}">イベントの選択・ガチャ・遊び方の説明などの回数を見る →</a></p>
 <h2>最近の記録</h2>${recent}
 <div style="height:64px"></div></main></body></html>`;
 }
 
+function actsPage(d, key) {
+  const k = encodeURIComponent(key), n = v => Number(v) || 0, bq = (d.bots ? '&bots=1' : '') + (d.play ? '&play=1' : '');
+  const AG = { tut: '遊び方の説明', life: 'イベントと選んだ答え', kikyo: '帰省のイベント', gacha: 'ガチャ', auto: 'オート', bgm: 'BGMの選択', create: '入門画面', redo: '入門し直し', a2hs: 'ホーム画面に追加の案内' };
+  const acts = (d.acts || []).length ? ['create', 'tut', 'life', 'kikyo', 'gacha', 'auto', 'bgm', 'redo', 'a2hs'].filter(e => d.acts.some(a => a.ev === e)).map(e => `<details class="acts"${e === 'tut' || e === 'life' ? ' open' : ''}><summary>${AG[e]}（${d.acts.filter(a => a.ev === e).reduce((t, a) => t + n(a.n), 0)}回）</summary><ul class="list">${d.acts.filter(a => a.ev === e).slice(0, 30).map(a => `<li><span>${esc(['bgm', 'create', 'redo', 'a2hs'].includes(a.ev) ? ({ open: '開いた', quick: 'すぐ始めるで入門', back: '入門せずに戻った', shown: '案内を出した', ok: '追加した', no: '閉じた' }[a.detail] || a.detail) : actLab(a.ev, a.detail))}</span><b>${n(a.n)}回</b><small>${n(a.users)}人</small></li>`).join('')}</ul></details>`).join('') : '<p class="none">まだ記録がありません。イベントで選んだ答え、帰省、ガチャ、オート、遊び方の説明、BGMの選択を数えます。</p>';
+  return HEAD('横綱への道 ゲーム内の出来事') + `<div class="top"><h1>ゲーム内の出来事</h1><a class="back" href="?key=${k}&days=${d.days}${bq}">← 全体へ</a></div>
+<p class="period">${esc(d.since)} 〜 ${esc(d.until)}（日本時間）${d.play ? '・プレーした人だけ' : ''}</p>
+${acts}<div style="height:64px"></div></main></body></html>`;
+}
+
 /* ---------- per-user views ---------- */
 async function usersData(env, days, bots, play) {
-  const since = day(new Date(Date.now() - (days - 1) * 86400e3));
-  const r = await env.DB.prepare(`SELECT vid, MIN(src) AS src, MIN(created_at) AS first, MAX(created_at) AS last, COUNT(*) AS n, COUNT(DISTINCT day) AS days,
-      SUM(ev='open') AS opens, SUM(ev='start') AS starts, SUM(ev='basho') AS basho, SUM(ev='share') AS shares, SUM(ev IN ('life','kikyo')) AS evs,
-      MAX(CASE WHEN ev='promo' THEN CASE detail WHEN 'yokozuna' THEN 4 WHEN 'ozeki' THEN 3 WHEN 'makuuchi' THEN 2 WHEN 'juryo' THEN 1 ELSE 0 END ELSE 0 END) AS promo,
-      MAX(CASE WHEN ev='start' THEN detail END) AS startd, MAX(lang) AS lang,
-      (SELECT u.dev FROM users u WHERE u.vid = e.vid) AS dev,
-      (SELECT e4.detail FROM events e4 WHERE e4.vid = e.vid AND e4.ev = 'love' ORDER BY e4.id DESC LIMIT 1) AS love,
-      (SELECT e2.detail FROM events e2 WHERE e2.vid = e.vid AND e2.ev = 'basho' ORDER BY e2.id DESC LIMIT 1) AS lastBasho
-    FROM events e WHERE vid IN (SELECT DISTINCT vid FROM events WHERE day >= ?1)${noBots(bots)}${onlyPlay(play, since)} GROUP BY vid ORDER BY last DESC LIMIT 300`).bind(since).all();
-  return { since, until: day(), days, bots: !!bots, play: !!play, users: r.results || [] };
+  const until = day(), since = addDays(until, 1 - days), U = [...(await devices(env, since, bots, play)).values()];
+  return { since, until, days, bots: !!bots, play: !!play, users: U.sort((a, b) => a.last < b.last ? 1 : -1).slice(0, 300) };
 }
 /* 恋愛の記録「妻｜幼なじみの遥」→ 表示「妻：幼なじみの遥」（別れたあとは「いまは独り（前：…）」） */
 const loveLab = d => { const [a, b] = String(d || '').split('｜'); return a === '別れた' ? 'いまは独り（前：' + esc(b || '') + '）' : '<b>' + esc(a) + '</b>：' + esc(b || ''); };
@@ -342,7 +353,6 @@ export default {
       const H = { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } };
       const hit = MEMO.get(url.search); if (hit && Date.now() - hit.t < 20e3 && url.pathname === '/admin') return new Response(hit.html, H);
       try {
-      if (!IDX) { await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_events_vid_ev ON events(vid, ev, detail)').run(); IDX = true; }
       const html = await adminHtml(env, url, key, days); if (url.pathname === '/stats') return Response.json(await stats(env, days, url.searchParams.get('bots') === '1', url.searchParams.get('play') === '1'));
       if (MEMO.size > 50) MEMO.clear(); MEMO.set(url.search, { t: Date.now(), html }); return new Response(html, H);
       } catch (e) { const m = String(e && e.message || e), lim = /exceeded|limit/i.test(m);
@@ -356,5 +366,6 @@ async function adminHtml(env, url, key, days) {
       if (url.searchParams.get('user')) return await userPage(env, url.searchParams.get('user').slice(0, 40), key, days);
       const bots = url.searchParams.get('bots') === '1', play = url.searchParams.get('play') === '1';
       if (url.searchParams.get('view') === 'users') return usersPage(await usersData(env, days, bots, play), key);
+      if (url.searchParams.get('view') === 'acts') return actsPage(await actsData(env, days, bots, play), key);
       return page(await stats(env, days, bots, play), key);
 }

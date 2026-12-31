@@ -22,3 +22,5 @@ CREATE TABLE IF NOT EXISTS users (
 );
 -- 端末ごとの集計を速くする（ダッシュボードが1日の読み取り上限に当たらないように）。Worker も初回に作る
 CREATE INDEX IF NOT EXISTS idx_events_vid_ev ON events(vid, ev, detail);
+-- 端末の1日ごとのまとめ（1端末・1日・1流入元で1行）。Worker が、終わった日の分を最初に開かれたときに1回だけ作る。ダッシュボードは events ではなくここを読む
+CREATE TABLE IF NOT EXISTS dd (day TEXT, vid TEXT, src TEXT, n, t0, t1, opens, creates, starts, basho, shares, evs, played, promo, startd, lang, lastb, love, PRIMARY KEY (day, vid, src)) WITHOUT ROWID;
