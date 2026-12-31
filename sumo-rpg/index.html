@@ -2587,7 +2587,7 @@ function choreo(a,T,W,cx,edge){
 /* after the result: the winner walks back to his line and bows */
 function afterChoreo(a,T,W,cx,c){
   const e=T-a.TL.end;if(e<=0)return c;
-  const walk=a.kind==='out'||a.kind==='down',home=walk?cx-a.dw*W*.2:c.wX,k=ease(e/.8),wX=lerp(c.wX,home,k);
+  const walk=a.kind==='out'||a.kind==='down',home=walk?cx-a.dw*W*.05:c.wX,k=ease(e/.8),wX=lerp(c.wX,home,k);
   const bow=e>.9&&e<1.9?Math.sin((e-.9)/1*Math.PI):0;
   return{...c,wX,wP:{...c.wP,stride:walk&&k<1?Math.sin(e*12)*.6:0,lean:.12+bow*.55,crouch:.12+bow*.1,armF:.05,armB:.05,expr:bow>.2?'normal':'win'}};
 }
@@ -2651,7 +2651,7 @@ function drawBout(t,dt){
   }
   // camera
   const active=a&&(a.phase==='clash'||a.phase==='done')&&a.t<a.TL.edge;
-  const land=a&&a.TL&&a.phase!=='mini'&&a.phase!=='edge'&&a.t>=a.TL.edge,tz=REDUCED?1.24:active?1.4:land&&a.t<a.TL.land+.4?1.4:land?.92:1.24,tf=active||land?(mX+oX)/2:cx;
+  const land=a&&a.TL&&a.phase!=='mini'&&a.phase!=='edge'&&a.t>=a.TL.edge,tz=REDUCED?1.24:active?1.4:land&&a.t<a.TL.land+.4?1.4:land?1.18:1.24,tf=active||land?(mX+oX)/2:cx;
   cam.z+=(tz-cam.z)*Math.min(1,dt*4);cam.fx+=((tf||cx)-(cam.fx||cx))*Math.min(1,dt*4);
   cam.shake=Math.max(0,cam.shake-dt*40);
   const lim=Math.max(0,(1-1/cam.z)*W/2)+W*.05,fxc=clamp(cam.fx||cx,cx-lim,cx+lim);
@@ -2659,7 +2659,7 @@ function drawBout(t,dt){
   g.save();g.translate(W/2+sx,H*.62+sy);g.scale(cam.z,cam.z);g.translate(-fxc,-H*.62);
   const sc=drawScene(g,W,H,excite);
   // 取組中の行司は、二人のかげに入らないように、押されている側と反対へ回る
-  const gm=(mX+oX)/2,gs=a&&a.TL&&!gp?((a.phase==='clash'?a.win:a.dw>0)?-1:1):0,gt=gs?gm+gs*W*.27:gm*.4+cx*.6;
+  const gm=(mX+oX)/2,gs=a&&a.TL&&!gp?((a.phase==='clash'?a.win:a.dw>0)?-1:1):0,gt=gs?gm+gs*W*.27:gp&&(a.kind==='out'||a.kind==='down')?cx+a.dw*W*.16:gm*.4+cx*.6;
   gyX=gyX===null?cx:gyX+(gt-gyX)*Math.min(1,dt*(gs?6:3));
   drawGyoji(g,gyX,sc.floorY-H*.095,u*.55,gp,t);
   // loser drawn first when lying so the winner stands in front
