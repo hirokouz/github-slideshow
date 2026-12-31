@@ -96,6 +96,14 @@ const TESTS={
     for(let i=0;i<60&&!await v.pg.isVisible('#miniBtns .dir');i++){await v.pg.waitForTimeout(150);if(i>5)await kb.press('Space');}
     must(await v.pg.isVisible('#miniBtns .dir'),'左右の場面にならない');await kb.press('Space');await v.pg.waitForTimeout(80);must(!(await v.pg.evaluate(()=>window.__hit)).length,'左右の場面でSpaceが効いてしまう');
     await kb.press('KeyA');await v.pg.waitForTimeout(100);must((await v.pg.evaluate(()=>window.__hit)).length>0,'Aキーに反応しない');clean(v);}finally{await v.close();}},
+  async 'スマホの縦画面で、取組の映像が横幅いっぱいに出る'(b,srv){const old=JSON.parse(fs.readFileSync(FIX,'utf8')),o=active(old);o.used=5;o.inj=0;o.basho=null;o.pendingKikyo=false;o.lifeQ=[];o.easy=o.quick=false;o.b=Math.max(o.b,6);
+    // アドレスバーが出ている時の、縦が短い大きさも見る。作戦と「立つ！」が画面からはみ出さないことも確かめる
+    const sizes=[[412,915],[412,700],[390,664],[360,640],[360,560]],look=async(v,q,what)=>{for(const[w,h]of sizes){await v.pg.setViewportSize({width:w,height:h});await v.pg.waitForTimeout(150);
+      const r=await v.pg.evaluate(q=>{scrollTo(0,0);const a=document.getElementById('ring').getBoundingClientRect();return{x:a.left,w:a.width,b:Math.max(...[...document.querySelectorAll(q)].map(e=>e.getBoundingClientRect().bottom))};},q);
+      must(r.w>=w-1&&Math.abs(r.x)<1,what+'、画面 '+w+'×'+h+' で映像の幅が '+Math.round(r.w));must(r.b>0&&r.b<=h,what+'、画面 '+w+'×'+h+' でボタンが下にはみ出す');}};
+    let v=await visitor(b,srv,JSON.stringify(old));try{await v.pg.goto(srv.url+'/');await resume(v,o);await v.pg.waitForSelector('#sHome:not([hidden])',{timeout:10000});await v.pg.evaluate(()=>document.getElementById('bashoBtn').click());await v.pg.waitForSelector('.strats button',{state:'visible',timeout:10000});await look(v,'.strats button','ふだんの取組');clean(v);}finally{await v.close();}
+    v=await visitor(b,srv);try{await v.pg.goto(srv.url+'/');await v.pg.waitForSelector('#quickBtn:not(.booting)',{timeout:15000});await v.pg.click('#quickBtn');await v.pg.waitForSelector('#tachiBtn',{state:'visible',timeout:10000});await look(v,'#tachiBtn','最初の取組');clean(v);}finally{await v.close();}
+    return sizes.length+'つの大きさ';},
   async 'ホーム画面への追加は、埋め込みでは自動で出ず「記録」から開ける'(b,srv){const old=JSON.parse(fs.readFileSync(FIX,'utf8')),o=active(old);must(o.b>=3,'記録の場所数が足りない');for(const p of ['/embed','/']){const v=await visitor(b,srv,JSON.stringify(old));try{
     await v.pg.goto(srv.url+p);await resume(v,o);await v.pg.waitForTimeout(2200);const shown=await v.pg.isVisible('#a2hsBar');must(shown===(p==='/'),p+' で案内が'+(shown?'自動で出る':'出ない'));
     if(p==='/embed'){await v.pg.click('.tabs [data-sheet=log]');await v.pg.click('#a2hsBtn');must(await v.pg.isVisible('#a2hsBar'),'「記録」から開けない');}clean(v);}finally{await v.close();}}},
