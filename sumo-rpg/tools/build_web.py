@@ -18,6 +18,7 @@ ld=json.dumps({'@context':'https://schema.org','@type':['VideoGame','WebApplicat
 meta=f'''<title>{search_title}</title>
 <meta name="description" content="{search_desc}">
 <link rel="canonical" href="{site}">
+<meta name="google-site-verification" content="z17QJyp1xmyEccBU_Hiio-HwZTtoqVluuuZvvcuE5KA">
 <script type="application/ld+json">{ld}</script>
 <meta name="theme-color" content="#0d1430">
 <link rel="icon" type="image/png" href="favicon.png">

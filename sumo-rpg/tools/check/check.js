@@ -126,7 +126,8 @@ async function resume(v,o){const go=v.pg.locator('.rk-card',{hasText:o.name}).lo
 
 function files(d){
   const lack=NEED.filter(f=>!fs.existsSync(path.join(d,f)));report('必要なファイルがそろっている',!lack.length,lack.join('、'));
-  const ver=read(d,'version.txt').trim(),h=read(d,'index.html');report('版の番号が本体と同じ',h.includes("'"+ver+"'")&&!h.includes('__BUILD__'),ver);}
+  const ver=read(d,'version.txt').trim(),h=read(d,'index.html');report('版の番号が本体と同じ',h.includes("'"+ver+"'")&&!h.includes('__BUILD__'),ver);
+  report('Google検索の確認用の文字がある',/<head>[\s\S]*<meta name="google-site-verification" content="[\w-]{20,}">[\s\S]*<\/head>/.test(h));} // the tag must stay: without it Search Console drops the ownership
 
 (async()=>{const d=folder(target);
   if(live){const get=async p=>{const r=await fetch(LIVE+p,{cache:'no-store'});return{ok:r.ok,h:r.headers,t:await r.text()};},strip=t=>t.replace(/<!-- Cloudflare Pages Analytics -->.*?<!-- Cloudflare Pages Analytics -->/gs,'').replace(/<script[^>]*cloudflareinsights[^>]*><\/script>/g,'').trim();
