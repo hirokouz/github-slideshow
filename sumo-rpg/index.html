@@ -839,6 +839,10 @@ if(window.CanvasRenderingContext2D&&!CanvasRenderingContext2D.prototype.roundRec
   const leave=()=>{if(gone)return;acc+=performance.now()-base;gone=true;if(!F.on||F.skip||leaves>=3)return;leaves++;send('離れた '+secs()+'秒｜'+F.scene+'｜下へ'+deep+'%');};
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')leave();else if(gone){gone=false;base=performance.now();}});
   addEventListener('pagehide',leave);addEventListener('pageshow',()=>{if(gone&&document.visibilityState==='visible'){gone=false;base=performance.now();}});
+  /* many iPhone visitors leave no trace after opening: was the page ever shown, and is it still open after 3 and 10 seconds on screen?
+     (leaving itself is not always reported there, so these say it from the other side) */
+  if(F.on){const hid=gone,marks=[3,10];send('開いた '+(hid?'裏で':'表示'));let shown=!hid;
+    const tick=()=>{if(!gone&&!shown){shown=true;send('裏から表示');}if(!gone&&secs()>=marks[0])send('まだいる '+marks.shift()+'秒');if(!marks.length)clearInterval(iv);},iv=setInterval(tick,500);}
   addEventListener('scroll',()=>{const h=document.documentElement.scrollHeight-innerHeight;if(F.scene==='最初の画面'&&h>0)deep=Math.max(deep,Math.min(100,Math.round(scrollY/h*100)));},{passive:true});
   const SPOT=[['#quickBtn','はっけよい'],['#newBtn','名前と顔'],['#heroCv','土俵の絵'],['#sndBtn','音'],['#langBtn','言語'],['#tShots','説明の絵'],['#xferBox','引き継ぎ']];
   document.addEventListener('pointerdown',e=>{px=e.clientX;py=e.clientY;},{capture:true,passive:true});

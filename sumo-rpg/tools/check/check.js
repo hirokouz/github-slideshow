@@ -51,6 +51,16 @@ const TESTS={
     const p=active(await v.roster());must(p&&p.b===1&&p.hist.length===1,'場所の結果が保存されていない');must(p.hist[0].w>=1,'最初の1番に勝てていない');
     await v.pg.reload();await resume(v,p);must(active(await v.roster()).b===1,'開き直すと記録が変わる');
     clean(v);return p.name+' '+p.hist[0].w+'勝'+p.hist[0].l+'敗';}finally{await v.close();}},
+  /* 本番と同じ住所のつもりで開き、送る代わりに手元にためる。外には何も出ない */
+  async '初めての人の記録：表示されたか、3秒後と10秒後にいるか'(b,srv){const run=async(late,save)=>{const v=await visitor(b,srv,save);try{
+      const L='https://yokozuna-sumo.pages.dev';await v.pg.route(L+'/**',async r=>{const q=await fetch(srv.url+new URL(r.request().url()).pathname);r.fulfill({status:q.status,contentType:q.headers.get('content-type')||undefined,body:Buffer.from(await q.arrayBuffer())});});
+      await v.pg.addInitScript(late=>{window.__sent=[];navigator.sendBeacon=(u,d)=>{const at=performance.now();d.text().then(t=>__sent.push({...JSON.parse(t),at}));return true;};
+        if(late){let s='hidden';Object.defineProperty(document,'visibilityState',{get:()=>s});setTimeout(()=>{s='visible';document.dispatchEvent(new Event('visibilitychange'));},2000);}},late);
+      await v.pg.goto(L+'/?from=check');const last=late?'まだいる 3秒':'まだいる 10秒';if(save)await v.pg.waitForTimeout(4000);else await v.pg.waitForFunction(x=>__sent.some(s=>s.detail.includes(x)),last,{timeout:25000});
+      const all=await v.pg.evaluate(()=>__sent),at=k=>all.find(x=>x.detail.includes(k)).at;if(late)must(at('まだいる 3秒')-at('裏から表示')>1800,'隠れていた間も数えている');
+      const d=all.filter(x=>x.ev==='load').map(x=>x.detail).filter(x=>/開いた|裏から|まだいる/.test(x)).map(x=>x.replace('最初｜','')).join('、');clean(v);return d;}finally{await v.close();}};
+    const [now,late,old]=await Promise.all([run(false),run(true),run(false,fs.readFileSync(FIX,'utf8'))]);
+    must(now==='開いた 表示、まだいる 3秒、まだいる 10秒','すぐ見た人：'+now);must(late.startsWith('開いた 裏で、裏から表示、まだいる 3秒'),'裏で開いた人：'+late);must(!old,'2回目の人にも記録している：'+old);return now;},
   async '前の版で遊んだ続きから始められる'(b,srv){const old=JSON.parse(fs.readFileSync(FIX,'utf8')),o=active(old),v=await visitor(b,srv,JSON.stringify(old));try{
     await v.pg.goto(srv.url+'/');
     await resume(v,o);const p=active(await v.roster());must(p.name===o.name&&p.b===o.b&&p.hist.length===o.hist.length&&p.best===o.best,'力士の記録が変わった');
